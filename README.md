@@ -27,7 +27,7 @@ Perintah membaca `Access_token` dan `Secret_keys` dari `Kredensial.md`, menemuka
 
 Vercel menggunakan `npm run build:public`. Atur `SUPABASE_URL` dan `SUPABASE_SECRET_KEY` pada environment Production. Simpan secret Supabase sebagai variabel server. Tambahkan domain produksi pada **Pengaturan → Domain Pemindaian**. Gunakan **Publikasikan profil** di halaman Detail Personel untuk menerbitkan profil dan semua lampiran aslinya. Tautan QR publik dapat dibuka oleh siapa pun yang memilikinya. Perubahan data untuk profil yang sudah diterbitkan otomatis disinkronkan saat Supabase tersedia. Pilih **Sinkronkan profil** untuk mengulang sinkronisasi jika sebelumnya gagal atau untuk menerapkan perubahan template.
 
-QR menggunakan ID tetap dan domain yang dikonfigurasi. Arsip menarik publikasi profil. URL file dari Supabase berlaku lima menit setelah penerbitan tautan, termasuk URL yang sudah dibuka sebelum publikasi ditarik.
+QR menggunakan ID tetap dan domain yang dikonfigurasi. Arsip menarik publikasi profil. Halaman publik memakai URL file Supabase yang ditandatangani dengan masa berlaku lima menit.
 
 ## Backup dan restore
 

@@ -4,7 +4,7 @@ import { twMerge } from 'tailwind-merge'
 export const cn = (...inputs) => twMerge(clsx(inputs))
 
 export async function api(path, options = {}) {
-  const response = await fetch(path, options)
+  const response = await fetch(path, { referrerPolicy: 'same-origin', ...options })
   const contentType = response.headers.get('content-type') ?? ''
   if (!response.ok) {
     const body = contentType.includes('json') ? await response.json() : null

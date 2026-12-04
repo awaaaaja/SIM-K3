@@ -253,6 +253,7 @@ if (existsSync(dist)) {
   app.use(express.static(dist))
   app.get('/{*path}', (_req, res) => res.sendFile(resolve(dist, 'index.html')))
   publicApp.use('/assets', express.static(resolve(dist, 'assets')))
+  publicApp.get('/sim-k3.svg', (_req, res) => res.sendFile(resolve(dist, 'sim-k3.svg')))
   publicApp.get('/p/:id', (_req, res) => res.sendFile(resolve(dist, 'index.html')))
 }
 for (const server of [app, publicApp]) server.use(handleError)
