@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { personSchema } from '../shared/schema.js'
+import { personSchema, profilePath } from '../shared/schema.js'
 
 const bucket = 'sim-k3-documents'
 const table = 'sim_k3_profiles'
@@ -27,7 +27,7 @@ export async function cloudProfile(client, id) {
   return { id: data.id, ...data.profile, photo, documents, theme: data.theme }
 }
 
-export async function publishProfile(client, record, theme, readFile) {
+export async function publishProfile(client, record, { theme, publicBaseUrl }, readFile) {
   const storage = client.storage.from(bucket)
   async function upload(file) {
     if (!file) return null
@@ -42,6 +42,7 @@ export async function publishProfile(client, record, theme, readFile) {
   const [photo, uploadedFiles] = await Promise.all([upload(record.photo), Promise.all(record.documents.map(upload))])
   const profile = personSchema.parse(record)
   if (!theme.showBirth) Object.assign(profile, { birthDate: '', birthPlace: '' })
+  if (publicBaseUrl) profile.scanUrl = new URL(profilePath(record.id), publicBaseUrl).href
   const { error } = await client.from(table).upsert({
     id: record.id, profile, photo, uploaded_files: uploadedFiles, theme, published_at: new Date().toISOString(),
   })

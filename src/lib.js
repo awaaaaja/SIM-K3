@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
+import { profilePath } from '../shared/schema.js'
 
 export const cn = (...inputs) => twMerge(clsx(inputs))
 
@@ -15,8 +16,6 @@ export async function api(path, options = {}) {
 }
 
 export const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-export const poster = new URL('../Indonesian Safety Personnel Demo Poster.png', import.meta.url).href
-export const demoId = '0eaee530-5cb1-4be1-ab41-f5c3d7776bb3'
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
 export function formatDate(value) {
@@ -32,7 +31,7 @@ export function sizeLabel(bytes) {
 }
 
 export function scanHref(id, base = '') {
-  return `${(base || location.origin).replace(/\/$/, '')}/p/${id}`
+  return `${(base || location.origin).replace(/\/$/, '')}${profilePath(id)}`
 }
 
 export function fileSlug(name) {

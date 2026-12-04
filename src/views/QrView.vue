@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDown, Copy, Download, Eye, FolderArchive, Monitor, QrCode, Search, Smartphone } from 'lucide-vue-next'
+import { ChevronDown, Copy, Download, Eye, FolderArchive, IdCard, Monitor, QrCode, Search, Smartphone } from 'lucide-vue-next'
 import QRCode from 'qrcode'
 import { download, fileSlug, scanHref } from '../lib.js'
 import { useAdmin } from '../store.js'
@@ -93,7 +93,7 @@ async function bulk() {
         <div class="qr-person"><PersonAvatar :person="person" :size="46" /><span><strong>{{ person.name }}</strong><small>{{ person.registration }}</small></span></div>
         <label class="field"><span>Alamat QR</span><span class="copy-field"><input :value="url" readonly @focus="$event.target.select()" /><button class="icon-button" aria-label="Salin tautan" @click="copy"><Copy :size="17" /></button></span></label>
         <p v-if="isInternet && !person.publishedAt" class="feedback-info">Publikasikan profil dari detail personel agar tautan ini dapat diakses lewat internet.</p><p v-else-if="!store.settings.publicBaseUrl" class="feedback-info">QR memakai alamat perangkat ini. Atur domain pemindaian di Pengaturan untuk membuka dari perangkat lain.</p>
-        <div class="wrap-actions"><UiButton variant="outline" @click="preview = true"><Eye :size="17" /> Preview Hasil Scan</UiButton><UiButton :to="`/personnel/${person.id}/detail`" variant="ghost">Detail Personel</UiButton></div>
+        <div class="wrap-actions"><UiButton variant="outline" @click="preview = true"><Eye :size="17" /> Preview Hasil Scan</UiButton><UiButton :to="`/personnel/${person.id}/card`"><IdCard :size="17" /> Generate Card</UiButton><UiButton :to="`/personnel/${person.id}/detail`" variant="ghost">Detail Personel</UiButton></div>
       </template>
       <p v-else>Tambahkan personel untuk membuat QR.</p>
     </section>

@@ -4,5 +4,6 @@ dist/
 .env*
 !.env.example
 Kredensial.md
+Indonesian Personnel QR Scan Template.png
 data/
 *.log

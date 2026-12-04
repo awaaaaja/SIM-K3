@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Archive, ArchiveRestore, Eye, FileText, Globe, Pencil, QrCode, Trash2, UploadCloud } from 'lucide-vue-next'
+import { Archive, ArchiveRestore, Eye, FileText, Globe, IdCard, Pencil, QrCode, Trash2, UploadCloud } from 'lucide-vue-next'
 import { fields } from '../../shared/schema.js'
 import { api, formatDate, json, scanHref, sizeLabel } from '../lib.js'
 import { useAdmin } from '../store.js'
@@ -49,7 +49,7 @@ async function confirmAction() {
 </script>
 
 <template>
-  <Heading title="Detail Personel" description="Data, dokumen asli, dan akses QR personel."><UiButton v-if="person" :to="`/personnel/${person.id}/edit`" variant="outline"><Pencil :size="16" /> Edit Personel</UiButton><UiButton v-if="person && !person.archived" :to="`/qr-generator?id=${person.id}`"><QrCode :size="17" /> Buka QR</UiButton></Heading>
+  <Heading title="Detail Personel" description="Data, dokumen asli, dan akses QR personel."><UiButton v-if="person" :to="`/personnel/${person.id}/edit`" variant="outline"><Pencil :size="16" /> Edit Personel</UiButton><template v-if="person && !person.archived"><UiButton :to="`/personnel/${person.id}/card`" variant="outline"><IdCard :size="17" /> Generate Card</UiButton><UiButton :to="`/qr-generator?id=${person.id}`"><QrCode :size="17" /> Buka QR</UiButton></template></Heading>
   <section v-if="!person" class="panel empty-state"><strong>Personel tidak ditemukan.</strong><UiButton to="/personnel" variant="outline">Data Personel</UiButton></section>
   <div v-else class="detail-layout">
     <section class="panel">

@@ -4,7 +4,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import express from 'express'
 import multer from 'multer'
-import { personSchema, uuidPattern } from '../shared/schema.js'
+import { personSchema, profilePath, uuidPattern } from '../shared/schema.js'
 import { cloudClient, publishProfile, unpublishProfile } from './cloud.js'
 import { detectedMime, makeBackup, restoreBackup } from './backup.js'
 import { allPersonnel, fileContents, filePath, getPerson, getSettings, newRecord, removePerson, savePerson, saveSettings, transaction } from './database.js'
@@ -40,10 +40,11 @@ function serialize(person, publicView = false) {
   const withUrl = (file) => file && { ...file, url: `${base}/${file.id}` }
   const files = { photo: withUrl(person.photo), documents: person.documents.map(withUrl) }
   if (!publicView) return { ...person, ...files }
-  const { theme } = getSettings()
+  const { theme, publicBaseUrl } = getSettings()
   const profile = personSchema.parse(person)
   if (!theme.showBirth) Object.assign(profile, { birthDate: '', birthPlace: '' })
-  return { id: person.id, ...profile, ...files, theme }
+  const scanUrl = publicBaseUrl ? new URL(profilePath(person.id), publicBaseUrl).href : undefined
+  return { id: person.id, ...profile, ...files, theme, scanUrl }
 }
 
 function sendFile(response, person, id, download) {
@@ -82,7 +83,7 @@ function saveWithUploads(record, files) {
 async function publish(record) {
   if (!cloud) throw problem('Supabase belum dikonfigurasi.', 503)
   try {
-    await publishProfile(cloud, record, getSettings().theme, fileContents)
+    await publishProfile(cloud, record, getSettings(), fileContents)
   } catch (error) {
     console.error('Publikasi Supabase gagal:', error.message)
     throw problem('Publikasi Supabase gagal. Coba lagi.', 502)

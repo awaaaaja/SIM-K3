@@ -4,12 +4,15 @@ import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import './style.css'
 
-const scan = { path: '/p/:id', name: 'scan', component: () => import('./views/ScanView.vue') }
+const scan = [
+  { path: '/p/demo', redirect: '/p/contoh' },
+  { path: '/p/:id', name: 'scan', component: () => import('./views/ScanView.vue') },
+]
 const routes = import.meta.env.MODE === 'public' ? [
-  scan,
+  ...scan,
   { path: '/:pathMatch(.*)*', component: () => import('./views/PublicHome.vue') },
 ] : [
-  scan,
+  ...scan,
   {
     path: '/', component: () => import('./components/AdminShell.vue'),
     children: [
@@ -19,6 +22,7 @@ const routes = import.meta.env.MODE === 'public' ? [
       { path: 'personnel/create', component: () => import('./views/PersonForm.vue'), meta: { title: 'Tambah Personel', parent: 'Data Personel' } },
       { path: 'personnel/:id/edit', component: () => import('./views/PersonForm.vue'), meta: { title: 'Edit Personel', parent: 'Data Personel' } },
       { path: 'personnel/:id/detail', component: () => import('./views/PersonDetail.vue'), meta: { title: 'Detail Personel', parent: 'Data Personel' } },
+      { path: 'personnel/:id/card', component: () => import('./views/CardView.vue'), meta: { title: 'Kartu Personel', parent: 'Data Personel' } },
       { path: 'documents', component: () => import('./views/DocumentsView.vue'), meta: { title: 'Dokumen Personel' } },
       { path: 'qr-generator', component: () => import('./views/QrView.vue'), meta: { title: 'QR Generator' } },
       { path: 'qr-generator/bulk', component: () => import('./views/QrView.vue'), meta: { title: 'Generate Massal', parent: 'QR Generator' } },
