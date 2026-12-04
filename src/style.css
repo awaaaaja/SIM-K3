@@ -110,7 +110,7 @@ input[type='file']::file-selector-button { border: 1px solid var(--line); backgr
 .stat-card > strong { display: block; font-size: 1.95rem; font-weight: 780; letter-spacing: -.055em; line-height: 1.2; margin: 3px 0 5px; }
 .stat-card > small { color: var(--muted); font-size: .75rem; display: block; }
 .dashboard-grid { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(270px, 1fr); gap: 16px; align-items: start; }
-.table-scroll { overflow-x: auto; }
+.table-scroll { position: relative; overflow-x: auto; }
 .data-table { border-collapse: collapse; width: 100%; text-align: left; font-size: .875rem; }
 .data-table thead { background: #f7f9fd; border-block: 1px solid #e9eef7; }
 .data-table th, .data-table td { padding: 11px 13px; }
