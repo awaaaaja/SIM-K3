@@ -1,0 +1,40 @@
+{
+  "name": "sim-k3",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB \"node --watch server/index.js\" \"vite --host 127.0.0.1\"",
+    "start": "node server/index.js",
+    "build": "vite build",
+    "build:public": "vite build --mode public",
+    "setup:supabase": "node scripts/setup-supabase.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.89.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "express": "^5.2.1",
+    "jszip": "^3.10.1",
+    "lucide-vue-next": "^0.562.0",
+    "motion-v": "^1.7.1",
+    "multer": "^2.0.2",
+    "pdfjs-dist": "^6.2.108",
+    "pinia": "^3.0.4",
+    "qrcode": "^1.5.4",
+    "read-excel-file": "^6.0.1",
+    "reka-ui": "^2.7.0",
+    "tailwind-merge": "^3.4.0",
+    "vue": "^3.5.26",
+    "vue-router": "^4.6.4",
+    "zod": "^4.3.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "@vitejs/plugin-vue": "^6.0.3",
+    "concurrently": "^9.2.1",
+    "tailwindcss": "^4.1.18",
+    "vite": "^7.3.0"
+  }
+}

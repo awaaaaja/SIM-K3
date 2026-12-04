@@ -1,0 +1,34 @@
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
+import { createRouter, createWebHistory } from 'vue-router'
+import App from './App.vue'
+import './style.css'
+
+const scan = { path: '/p/:id', name: 'scan', component: () => import('./views/ScanView.vue') }
+const routes = import.meta.env.MODE === 'public' ? [
+  scan,
+  { path: '/:pathMatch(.*)*', component: () => import('./views/PublicHome.vue') },
+] : [
+  scan,
+  {
+    path: '/', component: () => import('./components/AdminShell.vue'),
+    children: [
+      { path: '', redirect: '/dashboard' },
+      { path: 'dashboard', component: () => import('./views/DashboardView.vue'), meta: { title: 'Dashboard' } },
+      { path: 'personnel', component: () => import('./views/PersonnelView.vue'), meta: { title: 'Data Personel' } },
+      { path: 'personnel/create', component: () => import('./views/PersonForm.vue'), meta: { title: 'Tambah Personel', parent: 'Data Personel' } },
+      { path: 'personnel/:id/edit', component: () => import('./views/PersonForm.vue'), meta: { title: 'Edit Personel', parent: 'Data Personel' } },
+      { path: 'personnel/:id/detail', component: () => import('./views/PersonDetail.vue'), meta: { title: 'Detail Personel', parent: 'Data Personel' } },
+      { path: 'documents', component: () => import('./views/DocumentsView.vue'), meta: { title: 'Dokumen Personel' } },
+      { path: 'qr-generator', component: () => import('./views/QrView.vue'), meta: { title: 'QR Generator' } },
+      { path: 'qr-generator/bulk', component: () => import('./views/QrView.vue'), meta: { title: 'Generate Massal', parent: 'QR Generator' } },
+      { path: 'templates', component: () => import('./views/TemplatesView.vue'), meta: { title: 'Template' } },
+      { path: 'settings', component: () => import('./views/SettingsView.vue'), meta: { title: 'Pengaturan' } },
+      { path: 'backup', component: () => import('./views/BackupView.vue'), meta: { title: 'Backup & Restore' } },
+    ],
+  },
+  { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
+]
+
+const router = createRouter({ history: createWebHistory(), routes, scrollBehavior: () => ({ top: 0 }) })
+createApp(App).use(createPinia()).use(router).mount('#app')

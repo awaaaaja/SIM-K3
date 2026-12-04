@@ -1,0 +1,6 @@
+Kredensial.md
+.env*
+data/
+.git/
+node_modules/
+dist/
