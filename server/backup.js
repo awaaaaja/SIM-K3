@@ -1,8 +1,7 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import JSZip from 'jszip'
 import { z } from 'zod'
 import { fileSchema, personSchema, settingsSchema } from '../shared/schema.js'
-import { allPersonnel, filePath, getPerson, getSettings, savePerson, saveSettings, transaction } from './database.js'
+import { getPerson, getSettings, listPersonnel, readFile, readFileIfExists, savePerson, saveSettings, writeFile } from './store.js'
 
 const backupSchema = z.object({
   version: z.literal(1), settings: settingsSchema,
@@ -23,11 +22,11 @@ export function detectedMime(bytes) {
 }
 
 export async function makeBackup() {
-  const personnel = allPersonnel()
+  const [personnel, settings] = await Promise.all([listPersonnel(), getSettings()])
   const zip = new JSZip()
-  zip.file('sim-k3.json', JSON.stringify({ version: 1, settings: getSettings(), personnel }, null, 2))
+  zip.file('sim-k3.json', JSON.stringify({ version: 1, settings, personnel }, null, 2))
   for (const person of personnel) {
-    for (const file of filesOf(person)) zip.file(`files/${file.id}`, readFileSync(filePath(file)))
+    for (const file of filesOf(person)) zip.file(`files/${file.id}`, await readFile(file))
   }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
@@ -50,31 +49,30 @@ export async function restoreBackup(bytes) {
       files.set(file.id, contents)
     }
   }
-  const created = []
-  try {
-    transaction(() => {
-      const ids = new Set()
-      for (const person of backup.personnel) {
-        if (ids.has(person.id)) throw new Error('Backup memiliki ID personel ganda.')
-        ids.add(person.id)
-        const existing = getPerson(person.id)
-        if (existing?.publishedAt && person.archived) throw new Error(`Tarik publikasi ${existing.name} sebelum memulihkan arsipnya.`)
-        savePerson({ ...person, publishedAt: existing?.publishedAt ?? null, updatedAt: new Date().toISOString() })
-      }
-      saveSettings(backup.settings)
-      for (const [id, contents] of files) {
-        const path = filePath({ id })
-        if (existsSync(path)) {
-          if (!readFileSync(path).equals(contents)) throw new Error('Isi berkas bertentangan dengan ID berkas yang sudah ada.')
-        } else {
-          writeFileSync(path, contents, { flag: 'wx' })
-          created.push(path)
-        }
-      }
-    })
-  } catch (error) {
-    for (const path of created) rmSync(path, { force: true })
-    throw error
+
+  const ids = new Set()
+  for (const person of backup.personnel) {
+    if (ids.has(person.id)) throw new Error('Backup memiliki ID personel ganda.')
+    ids.add(person.id)
+    const existing = await getPerson(person.id)
+    if (existing?.publishedAt && person.archived) throw new Error(`Tarik publikasi ${existing.name} sebelum memulihkan arsipnya.`)
   }
+
+  for (const person of backup.personnel) {
+    for (const file of filesOf(person)) {
+      const existing = await readFileIfExists(file)
+      if (existing) {
+        if (!existing.equals(files.get(file.id))) throw new Error('Isi berkas bertentangan dengan ID berkas yang sudah ada.')
+      } else {
+        await writeFile(file, files.get(file.id), { exclusive: false })
+      }
+    }
+  }
+
+  for (const person of backup.personnel) {
+    const existing = await getPerson(person.id)
+    await savePerson({ ...person, publishedAt: existing?.publishedAt ?? null, updatedAt: new Date().toISOString() })
+  }
+  await saveSettings(backup.settings)
   return backup.personnel.length
 }

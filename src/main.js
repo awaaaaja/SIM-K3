@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
+import { useAdmin } from './store.js'
 import './style.css'
 
 const scan = [
@@ -10,7 +11,7 @@ const scan = [
 ]
 const admin = [
   {
-    path: '/', component: () => import('./components/AdminShell.vue'),
+    path: '/', component: () => import('./components/AdminShell.vue'), meta: { admin: true },
     children: [
       { path: '', redirect: '/dashboard' },
       { path: 'dashboard', component: () => import('./views/DashboardView.vue'), meta: { title: 'Dashboard' } },
@@ -28,17 +29,20 @@ const admin = [
     ],
   },
 ]
-// Satu build untuk dashboard dan halaman scan. Dashboard hanya aktif di host lokal;
-// deployment publik tetap menampilkan halaman scan.
-const localHosts = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
-const routes = localHosts.has(location.hostname) ? [
+const routes = [
   ...scan,
+  { path: '/login', name: 'login', component: () => import('./views/LoginView.vue'), meta: { title: 'Masuk' } },
   ...admin,
-  { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
-] : [
-  ...scan,
   { path: '/:pathMatch(.*)*', component: () => import('./views/PublicHome.vue') },
 ]
 
 const router = createRouter({ history: createWebHistory(), routes, scrollBehavior: () => ({ top: 0 }) })
+router.beforeEach(async (to) => {
+  if (!to.matched.some((record) => record.meta.admin)) return true
+  const store = useAdmin()
+  await store.checkSession()
+  if (store.authenticated) return true
+  return { path: '/login', query: to.fullPath && to.fullPath !== '/' ? { next: to.fullPath } : {} }
+})
+
 createApp(App).use(createPinia()).use(router).mount('#app')

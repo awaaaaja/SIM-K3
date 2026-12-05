@@ -352,3 +352,11 @@ a.person-cell:hover strong { color: var(--primary-dark); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.cloud-dot { background: #1b63e8; box-shadow: 0 0 0 3px #dce8ff; }
+.sidebar-signout { margin-top: 8px; width: 100%; justify-content: flex-start; color: var(--muted); font-size: .78rem; }
+.sidebar-signout:hover { color: #9e2735; }
+.login-card { gap: 12px; }
+.login-form { width: 100%; display: grid; gap: 12px; text-align: left; margin-top: 4px; }
+.login-form .ui-button { width: 100%; }
+.login-form code { font-size: .8rem; background: #eef3fb; border-radius: 4px; padding: 1px 4px; }

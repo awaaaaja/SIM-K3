@@ -1,22 +1,26 @@
 import './config.js'
 import { randomUUID } from 'node:crypto'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import express from 'express'
 import multer from 'multer'
-import { personSchema, profilePath, uuidPattern } from '../shared/schema.js'
+import { newRecord, personSchema, profilePath, uuidPattern } from '../shared/schema.js'
 import { cloudClient, publishProfile, unpublishProfile } from './cloud.js'
 import { detectedMime, makeBackup, restoreBackup } from './backup.js'
-import { allPersonnel, fileContents, filePath, getPerson, getSettings, newRecord, removePerson, savePerson, saveSettings, transaction } from './database.js'
+import * as store from './store.js'
+import { login, logout, requireAdmin, sessionInfo } from './auth.js'
 
 const app = express()
 const publicApp = express()
+const auth = express.Router()
 const admin = express.Router()
 const publicRoutes = express.Router()
 const cloud = cloudClient()
 const uploads = multer({ limits: { fileSize: 20 * 1024 * 1024, files: 11, fields: 4 } })
 const dist = resolve('dist')
 const locks = new Map()
+
+const route = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
 
 function runForPerson(id, operation) {
   const previous = locks.get(id) ?? Promise.resolve()
@@ -29,30 +33,37 @@ function problem(message, status = 400) {
   return Object.assign(new Error(message), { status })
 }
 
-function requirePerson(id, activeOnly = false) {
-  const person = uuidPattern.test(id) && getPerson(id)
+async function requirePerson(id, activeOnly = false) {
+  const person = uuidPattern.test(id) ? await store.getPerson(id) : null
   if (!person || (activeOnly && person.archived)) throw problem('Personel tidak ditemukan.', 404)
   return person
 }
 
-function serialize(person, publicView = false) {
-  const base = publicView ? `/api/public-files/${person.id}` : `/api/admin/personnel/${person.id}/files`
-  const withUrl = (file) => file && { ...file, url: `${base}/${file.id}` }
-  const files = { photo: withUrl(person.photo), documents: person.documents.map(withUrl) }
-  if (!publicView) return { ...person, ...files }
-  const { theme, publicBaseUrl } = getSettings()
+function recordInput(value) {
+  if (typeof value === 'string') return JSON.parse(value || '{}')
+  return value ?? {}
+}
+
+async function serialize(person, publicView = false) {
+  const [photo, documents] = await Promise.all([
+    person.photo ? store.fileUrl(person.photo, person.id, { publicView }).then((url) => ({ ...person.photo, url })) : null,
+    Promise.all(person.documents.map(async (file) => ({ ...file, url: await store.fileUrl(file, person.id, { publicView }) }))),
+  ])
+  if (!publicView) return { ...person, photo, documents }
+  const { theme, publicBaseUrl } = await store.getSettings()
   const profile = personSchema.parse(person)
   if (!theme.showBirth) Object.assign(profile, { birthDate: '', birthPlace: '' })
   const scanUrl = publicBaseUrl ? new URL(profilePath(person.id), publicBaseUrl).href : undefined
-  return { id: person.id, ...profile, ...files, theme, scanUrl }
+  return { id: person.id, ...profile, photo, documents, theme, scanUrl }
 }
 
-function sendFile(response, person, id, download) {
+async function sendFile(response, person, id, download, publicView = false) {
   const file = [person.photo, ...person.documents].find((entry) => entry?.id === id)
   if (!file) throw problem('Berkas tidak ditemukan.', 404)
+  if (store.mode === 'cloud') return response.redirect(302, await store.fileUrl(file, person.id, { download, publicView }))
   response.type(file.mime)
   response.setHeader('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.name).replaceAll("'", '%27')}`)
-  response.sendFile(filePath(file))
+  response.sendFile(store.localPath(file))
 }
 
 function storeUploads(files, photo = false) {
@@ -65,17 +76,24 @@ function storeUploads(files, photo = false) {
   })
 }
 
-function saveWithUploads(record, files) {
+async function directUploads(input, photo = false) {
+  if (input === undefined || input === null) return []
+  const list = Array.isArray(input) ? input : [input]
+  if (!list.length) return []
+  if (list.length > (photo ? 1 : 10)) throw problem(photo ? 'Pilih satu foto.' : 'Pilih maksimal 10 dokumen setiap kali menyimpan.')
+  return Promise.all(list.map((file) => store.verifyUpload(file, photo)))
+}
+
+async function saveWithUploads(record, files) {
   const written = []
   try {
     for (const { file, contents } of files) {
-      const path = filePath(file)
-      writeFileSync(path, contents, { flag: 'wx' })
-      written.push(path)
+      await store.writeFile(file, contents, { exclusive: true })
+      written.push(file)
     }
-    return savePerson(record)
+    return await store.savePerson(record)
   } catch (error) {
-    for (const path of written) rmSync(path, { force: true })
+    for (const file of written) await store.removeFile(file).catch(() => {})
     throw error
   }
 }
@@ -83,12 +101,12 @@ function saveWithUploads(record, files) {
 async function publish(record) {
   if (!cloud) throw problem('Supabase belum dikonfigurasi.', 503)
   try {
-    await publishProfile(cloud, record, getSettings(), fileContents)
+    await publishProfile(cloud, record, await store.getSettings(), store.readFile)
   } catch (error) {
     console.error('Publikasi Supabase gagal:', error.message)
     throw problem('Publikasi Supabase gagal. Coba lagi.', 502)
   }
-  return savePerson({ ...record, publishedAt: new Date().toISOString() })
+  return store.savePerson({ ...record, publishedAt: new Date().toISOString() })
 }
 
 async function revoke(record) {
@@ -100,123 +118,168 @@ async function revoke(record) {
     console.error('Penarikan publikasi gagal:', error.message)
     throw problem('Publikasi belum dapat ditarik. Coba lagi.', 502)
   }
-  return savePerson({ ...record, publishedAt: null })
+  return store.savePerson({ ...record, publishedAt: null })
 }
 
 async function result(record) {
   if (record.publishedAt && !record.archived) {
-    try { return serialize(await publish(record)) } catch { return { ...serialize(record), syncPending: true } }
+    try { return serialize(await publish(record)) } catch { return { ...(await serialize(record)), syncPending: true } }
   }
   return serialize(record)
 }
 
-publicRoutes.get('/public-profile', (req, res) => res.json(serialize(requirePerson(String(req.query.id ?? ''), true), true)))
-publicRoutes.get('/public-files/:personId/:fileId', (req, res) => sendFile(res, requirePerson(req.params.personId, true), req.params.fileId, req.query.download === '1'))
+publicRoutes.get('/public-profile', route(async (req, res) => res.json(await serialize(await requirePerson(String(req.query.id ?? ''), true), true))))
+publicRoutes.get('/public-files/:personId/:fileId', route(async (req, res) => sendFile(res, await requirePerson(req.params.personId, true), req.params.fileId, req.query.download === '1', true)))
 
-admin.get('/bootstrap', (_req, res) => res.json({ personnel: allPersonnel().map((person) => serialize(person)), settings: getSettings(), cloudConfigured: Boolean(cloud) }))
-admin.get('/personnel/:id', (req, res) => res.json(serialize(requirePerson(req.params.id))))
+auth.get('/session', (req, res) => res.json(sessionInfo(req)))
+auth.post('/login', express.json({ limit: '16kb' }), route((req, res) => login(req, res)))
+auth.post('/logout', (req, res) => logout(req, res))
+
+admin.use(express.json({ limit: '10mb' }))
+
+admin.get('/bootstrap', route(async (_req, res) => {
+  const [personnel, settings] = await Promise.all([store.listPersonnel(), store.getSettings()])
+  res.json({
+    personnel: await Promise.all(personnel.map((person) => serialize(person))),
+    settings,
+    cloudConfigured: Boolean(cloud),
+    mode: store.mode,
+    uploadMode: store.uploadMode,
+  })
+}))
+admin.get('/personnel/:id', route(async (req, res) => res.json(await serialize(await requirePerson(req.params.id)))))
+
 const personUploads = uploads.fields([{ name: 'photo', maxCount: 1 }, { name: 'documents', maxCount: 10 }])
 
-admin.post('/personnel', personUploads, (req, res) => {
-  const record = newRecord(JSON.parse(req.body.record ?? '{}'))
-  const photos = storeUploads(req.files?.photo ?? [], true)
-  const documents = storeUploads(req.files?.documents ?? [])
-  record.photo = photos[0]?.file ?? null
-  record.documents = documents.map(({ file }) => file)
-  res.status(201).json(serialize(saveWithUploads(record, [...photos, ...documents])))
-})
+admin.post('/uploads/sign', route(async (req, res) => {
+  const { name, mime, size, kind } = req.body ?? {}
+  res.json(await store.signUpload({ name, mime, size, kind }))
+}))
 
-admin.put('/personnel/:id', personUploads, async (req, res) => {
-  const changed = await runForPerson(req.params.id, async () => {
-    const previous = requirePerson(req.params.id)
+admin.post('/personnel', personUploads, route(async (req, res) => {
+  const record = newRecord(recordInput(req.body.record))
+  if (req.is('application/json')) {
+    record.photo = (await directUploads(req.body.photo, true))[0] ?? null
+    record.documents = await directUploads(req.body.documents)
+    await store.savePerson(record)
+  } else {
     const photos = storeUploads(req.files?.photo ?? [], true)
     const documents = storeUploads(req.files?.documents ?? [])
-    if (previous.documents.length + documents.length > 50) throw problem('Maksimum 50 dokumen per personel.')
-    const record = { ...previous, ...personSchema.parse(JSON.parse(req.body.record ?? '{}')), updatedAt: new Date().toISOString() }
-    record.photo = photos[0]?.file ?? (req.body.removePhoto === 'true' ? null : previous.photo)
-    record.documents = [...documents.map(({ file }) => file), ...previous.documents]
-    saveWithUploads(record, [...photos, ...documents])
-    if (previous.photo && previous.photo.id !== record.photo?.id) rmSync(filePath(previous.photo), { force: true })
+    record.photo = photos[0]?.file ?? null
+    record.documents = documents.map(({ file }) => file)
+    await saveWithUploads(record, [...photos, ...documents])
+  }
+  res.status(201).json(await serialize(record))
+}))
+
+admin.put('/personnel/:id', personUploads, route(async (req, res) => {
+  const changed = await runForPerson(req.params.id, async () => {
+    const previous = await requirePerson(req.params.id)
+    const record = { ...previous, ...personSchema.parse(recordInput(req.body.record)), updatedAt: new Date().toISOString() }
+    if (req.is('application/json')) {
+      const photos = await directUploads(req.body.photo, true)
+      const documents = await directUploads(req.body.documents)
+      if (previous.documents.length + documents.length > 50) throw problem('Maksimum 50 dokumen per personel.')
+      const removePhoto = req.body.removePhoto === true || req.body.removePhoto === 'true'
+      record.photo = photos[0] ?? (removePhoto ? null : previous.photo)
+      record.documents = [...documents, ...previous.documents]
+      await store.savePerson(record)
+    } else {
+      const photos = storeUploads(req.files?.photo ?? [], true)
+      const documents = storeUploads(req.files?.documents ?? [])
+      if (previous.documents.length + documents.length > 50) throw problem('Maksimum 50 dokumen per personel.')
+      record.photo = photos[0]?.file ?? (req.body.removePhoto === 'true' ? null : previous.photo)
+      record.documents = [...documents.map(({ file }) => file), ...previous.documents]
+      await saveWithUploads(record, [...photos, ...documents])
+    }
+    if (previous.photo && previous.photo.id !== record.photo?.id) await store.removeFile(previous.photo).catch(() => {})
     return result(record)
   })
   res.json(changed)
-})
+}))
 
-admin.post('/import', express.json({ limit: '8mb' }), (req, res) => {
+admin.post('/import', route(async (req, res) => {
   const rows = req.body.rows
   if (!Array.isArray(rows) || !rows.length || rows.length > 5000) throw problem('Impor harus berisi 1 hingga 5.000 baris.')
   const imported = []
   const errors = []
-  transaction(() => {
-    for (const [index, row] of rows.entries()) {
-      try { imported.push(serialize(savePerson(newRecord(row.data)))) }
-      catch (error) {
-        if (error.name !== 'ZodError' && !String(error.message).includes('UNIQUE constraint failed')) throw error
-        errors.push({ row: Number.isInteger(row.row) ? row.row : index + 2, message: friendlyError(error) })
-      }
+  for (const [index, row] of rows.entries()) {
+    try { imported.push(await serialize(await store.savePerson(newRecord(row.data)))) }
+    catch (error) {
+      if (error.name !== 'ZodError' && error.code !== '23505' && !String(error.message).includes('UNIQUE constraint failed')) throw error
+      errors.push({ row: Number.isInteger(row.row) ? row.row : index + 2, message: friendlyError(error) })
     }
-  })
+  }
   res.json({ imported, errors })
-})
+}))
 
-admin.get('/personnel/:id/files/:fileId', (req, res) => sendFile(res, requirePerson(req.params.id), req.params.fileId, req.query.download === '1'))
-admin.post('/personnel/:id/documents', uploads.array('documents', 10), async (req, res) => {
+admin.get('/personnel/:id/files/:fileId', route(async (req, res) => sendFile(res, await requirePerson(req.params.id), req.params.fileId, req.query.download === '1')))
+admin.post('/personnel/:id/documents', uploads.array('documents', 10), route(async (req, res) => {
   res.json(await runForPerson(req.params.id, async () => {
-    const person = requirePerson(req.params.id)
-    const documents = storeUploads(req.files ?? [])
-    if (!documents.length || person.documents.length + documents.length > 50) throw problem('Pilih dokumen. Maksimum 50 dokumen per personel.')
-    const record = { ...person, documents: [...documents.map(({ file }) => file), ...person.documents], updatedAt: new Date().toISOString() }
-    return result(saveWithUploads(record, documents))
-  }))
-})
-
-admin.delete('/personnel/:id/documents/:fileId', async (req, res) => {
-  res.json(await runForPerson(req.params.id, async () => {
-    const person = requirePerson(req.params.id)
-    const file = person.documents.find(({ id }) => id === req.params.fileId)
-    if (!file) throw problem('Dokumen tidak ditemukan.', 404)
-    const record = savePerson({ ...person, documents: person.documents.filter(({ id }) => id !== file.id), updatedAt: new Date().toISOString() })
-    rmSync(filePath(file), { force: true })
+    const person = await requirePerson(req.params.id)
+    let record
+    if (req.is('application/json')) {
+      const documents = await directUploads(req.body.documents)
+      if (!documents.length || person.documents.length + documents.length > 50) throw problem('Pilih dokumen. Maksimum 50 dokumen per personel.')
+      record = { ...person, documents: [...documents, ...person.documents], updatedAt: new Date().toISOString() }
+      await store.savePerson(record)
+    } else {
+      const documents = storeUploads(req.files ?? [])
+      if (!documents.length || person.documents.length + documents.length > 50) throw problem('Pilih dokumen. Maksimum 50 dokumen per personel.')
+      record = { ...person, documents: [...documents.map(({ file }) => file), ...person.documents], updatedAt: new Date().toISOString() }
+      await saveWithUploads(record, documents)
+    }
     return result(record)
   }))
-})
+}))
 
-admin.patch('/personnel/:id/archive', express.json(), async (req, res) => {
+admin.delete('/personnel/:id/documents/:fileId', route(async (req, res) => {
+  res.json(await runForPerson(req.params.id, async () => {
+    const person = await requirePerson(req.params.id)
+    const file = person.documents.find(({ id }) => id === req.params.fileId)
+    if (!file) throw problem('Dokumen tidak ditemukan.', 404)
+    const record = await store.savePerson({ ...person, documents: person.documents.filter(({ id }) => id !== file.id), updatedAt: new Date().toISOString() })
+    await store.removeFile(file).catch((error) => console.error('Hapus berkas gagal:', error.message))
+    return result(record)
+  }))
+}))
+
+admin.patch('/personnel/:id/archive', route(async (req, res) => {
   res.json(await runForPerson(req.params.id, async () => {
     if (typeof req.body.archived !== 'boolean') throw problem('Status arsip tidak valid.')
-    const person = requirePerson(req.params.id)
+    const person = await requirePerson(req.params.id)
     const record = req.body.archived ? await revoke(person) : person
-    return serialize(savePerson({ ...record, archived: req.body.archived, updatedAt: new Date().toISOString() }))
+    return serialize(await store.savePerson({ ...record, archived: req.body.archived, updatedAt: new Date().toISOString() }))
   }))
-})
+}))
 
-admin.delete('/personnel/:id', async (req, res) => {
+admin.delete('/personnel/:id', route(async (req, res) => {
   await runForPerson(req.params.id, async () => {
-    const record = await revoke(requirePerson(req.params.id))
-    removePerson(record.id)
-    for (const file of [record.photo, ...record.documents].filter(Boolean)) rmSync(filePath(file), { force: true })
+    const record = await revoke(await requirePerson(req.params.id))
+    await store.removePerson(record.id)
+    await Promise.allSettled([record.photo, ...record.documents].filter(Boolean).map((file) => store.removeFile(file)))
   })
   res.status(204).end()
-})
+}))
 
-admin.post('/personnel/:id/publish', async (req, res) => {
-  res.json(await runForPerson(req.params.id, async () => serialize(await publish(requirePerson(req.params.id, true)))))
-})
-admin.delete('/personnel/:id/publish', async (req, res) => {
-  res.json(await runForPerson(req.params.id, async () => serialize(await revoke(requirePerson(req.params.id)))))
-})
+admin.post('/personnel/:id/publish', route(async (req, res) => {
+  res.json(await runForPerson(req.params.id, async () => serialize(await publish(await requirePerson(req.params.id, true)))))
+}))
+admin.delete('/personnel/:id/publish', route(async (req, res) => {
+  res.json(await runForPerson(req.params.id, async () => serialize(await revoke(await requirePerson(req.params.id)))))
+}))
 
-admin.put('/settings', express.json(), (req, res) => res.json(saveSettings(req.body)))
-admin.get('/backup', async (_req, res) => res.attachment(`sim-k3-backup-${new Date().toISOString().slice(0, 10)}.zip`).send(await makeBackup()))
-admin.post('/backup', express.raw({ type: 'application/zip', limit: '512mb' }), async (req, res) => {
+admin.put('/settings', route(async (req, res) => res.json(await store.saveSettings(req.body))))
+admin.get('/backup', route(async (_req, res) => res.attachment(`sim-k3-backup-${new Date().toISOString().slice(0, 10)}.zip`).send(await makeBackup())))
+admin.post('/backup', express.raw({ type: 'application/zip', limit: '512mb' }), route(async (req, res) => {
   if (!Buffer.isBuffer(req.body)) throw problem('Pilih file ZIP backup SIM-K3.')
   if (locks.size) throw problem('Tunggu hingga perubahan personel selesai sebelum memulihkan backup.', 409)
   res.json({ restored: await restoreBackup(req.body) })
-})
+}))
 
 function friendlyError(error) {
   if (error.name === 'ZodError') return error.issues.map(({ path, message }) => `${path.length ? `${path.at(-1)} · ` : ''}${message}`).join(' ')
-  if (String(error.message).includes('UNIQUE constraint failed')) return 'Nomor registrasi sudah terdaftar.'
+  if (error.code === '23505' || String(error.message).includes('UNIQUE constraint failed') || /duplicate key/i.test(error.message ?? '')) return 'Nomor registrasi sudah terdaftar.'
   if (error.code === 'LIMIT_FILE_SIZE') return 'Ukuran dokumen maksimum 20 MB.'
   if (error instanceof SyntaxError) return 'Format data tidak valid.'
   return error.message || 'Terjadi kesalahan.'
@@ -224,7 +287,7 @@ function friendlyError(error) {
 
 function handleError(error, _req, res, next) {
   if (res.headersSent) return next(error)
-  const duplicate = String(error.message).includes('UNIQUE constraint failed')
+  const duplicate = error.code === '23505' || String(error.message).includes('UNIQUE constraint failed') || /duplicate key/i.test(error.message ?? '')
   const status = error.status || (duplicate ? 409 : 400)
   res.status(status).json({ error: friendlyError(error) })
 }
@@ -239,15 +302,8 @@ for (const server of [app, publicApp]) {
   server.use('/api', publicRoutes)
 }
 
-const localOrigins = new Set(['localhost', '127.0.0.1', '[::1]'])
-app.use('/api/admin', (req, res, next) => {
-  let valid = localOrigins.has(req.hostname) && req.headers['sec-fetch-site'] !== 'cross-site'
-  if (valid && req.headers.origin) {
-    try { valid = new URL(req.headers.origin).host === req.headers.host } catch { valid = false }
-  }
-  if (!valid) return res.status(403).json({ error: 'Panel admin tersedia pada perangkat lokal.' })
-  next()
-}, admin)
+app.use('/api/admin', auth)
+app.use('/api/admin', requireAdmin, admin)
 
 for (const server of [app, publicApp]) server.use('/api', (_req, res) => res.status(404).json({ error: 'Alamat API tidak ditemukan.' }))
 if (existsSync(dist)) {
@@ -259,8 +315,12 @@ if (existsSync(dist)) {
 }
 for (const server of [app, publicApp]) server.use(handleError)
 
-const port = Number(process.env.PORT || 4310)
-app.listen(port, '127.0.0.1', () => console.log(`SIM-K3 lokal: http://127.0.0.1:${port}`))
-if (process.env.LAN_PORT) {
-  publicApp.listen(Number(process.env.LAN_PORT), '0.0.0.0', () => console.log(`Halaman scan LAN aktif pada port ${process.env.LAN_PORT}.`))
+if (!process.env.VERCEL) {
+  const port = Number(process.env.PORT || 4310)
+  app.listen(port, '127.0.0.1', () => console.log(`SIM-K3 lokal: http://127.0.0.1:${port}`))
+  if (process.env.LAN_PORT) {
+    publicApp.listen(Number(process.env.LAN_PORT), '0.0.0.0', () => console.log(`Halaman scan LAN aktif pada port ${process.env.LAN_PORT}.`))
+  }
 }
+
+export default app

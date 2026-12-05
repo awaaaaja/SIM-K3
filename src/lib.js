@@ -5,7 +5,7 @@ import { profilePath } from '../shared/schema.js'
 export const cn = (...inputs) => twMerge(clsx(inputs))
 
 export async function api(path, options = {}) {
-  const response = await fetch(path, { referrerPolicy: 'same-origin', ...options })
+  const response = await fetch(path, { referrerPolicy: 'same-origin', credentials: 'same-origin', ...options })
   const contentType = response.headers.get('content-type') ?? ''
   if (!response.ok) {
     const body = contentType.includes('json') ? await response.json() : null
@@ -16,6 +16,21 @@ export async function api(path, options = {}) {
 }
 
 export const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+export async function uploadFile(file, kind = 'document') {
+  const signed = await api('/api/admin/uploads/sign', json('POST', { name: file.name, mime: file.type || 'application/octet-stream', size: file.size, kind }))
+  const response = await fetch(signed.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': signed.file.mime, 'x-upsert': 'false' },
+    body: file,
+  })
+  if (!response.ok) throw new Error(`Berkas ${file.name} gagal diunggah. Coba lagi.`)
+  return signed.file
+}
+
+export function uploadFiles(files, kind = 'document') {
+  return Promise.all([...files].map((file) => uploadFile(file, kind)))
+}
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
 export function formatDate(value) {

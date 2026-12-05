@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { defaultSettings, personSchema, settingsSchema } from '../shared/schema.js'
+import { defaultSettings, newRecord, settingsSchema } from '../shared/schema.js'
 import { dataDir, fileDir } from './config.js'
 
 mkdirSync(fileDir, { recursive: true })
@@ -24,11 +23,6 @@ export function transaction(callback) {
     db.exec('ROLLBACK')
     throw error
   }
-}
-
-export function newRecord(input, id = randomUUID()) {
-  const now = new Date().toISOString()
-  return { ...personSchema.parse(input), id, photo: null, documents: [], archived: false, publishedAt: null, createdAt: now, updatedAt: now }
 }
 
 export function getPerson(id) {

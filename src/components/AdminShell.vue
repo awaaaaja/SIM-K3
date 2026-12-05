@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { motion } from 'motion-v'
-import { Archive, Bell, ChevronRight, CircleAlert, CircleCheck, DatabaseBackup, Files, LayoutDashboard, LayoutTemplate, Menu, QrCode, Search, Settings, ShieldCheck, UsersRound, X } from 'lucide-vue-next'
+import { Archive, Bell, ChevronRight, CircleAlert, CircleCheck, DatabaseBackup, Files, LayoutDashboard, LayoutTemplate, LogOut, Menu, QrCode, Search, Settings, ShieldCheck, UsersRound, X } from 'lucide-vue-next'
 import { daysUntil } from '../../shared/schema.js'
 import { useAdmin } from '../store.js'
 
@@ -21,8 +21,18 @@ const expiring = computed(() => store.personnel.filter((person) => {
 }))
 const parentPath = computed(() => route.meta.parent === 'QR Generator' ? '/qr-generator' : '/personnel')
 const active = (path) => route.path === path || route.path.startsWith(`${path}/`)
+const storageTitle = computed(() => store.mode === 'cloud' ? 'Penyimpanan cloud' : 'Penyimpanan lokal')
+const storageNote = computed(() => store.mode === 'cloud' ? 'Supabase · data tersinkron' : 'Database di perangkat ini')
 watch(() => route.fullPath, () => { menuOpen.value = false; notifications.value = false })
-onMounted(() => store.load())
+watch(() => store.authenticated, (value) => { if (!value) router.replace({ path: '/login', query: { next: route.fullPath } }) })
+async function signOut() {
+  await store.logout()
+  router.replace({ path: '/login' })
+}
+onMounted(async () => {
+  await store.load()
+  if (!store.authenticated) router.replace({ path: '/login', query: { next: route.fullPath } })
+})
 </script>
 
 <template>
@@ -36,7 +46,7 @@ onMounted(() => store.load())
           <RouterLink v-for="[path, label, icon] in group.items" :key="path" :to="path" class="nav-link" :class="{ 'nav-active': active(path) }"><component :is="icon" :size="18" :stroke-width="1.85" /><span>{{ label }}</span></RouterLink>
         </div>
       </nav>
-      <div class="sidebar-bottom"><div class="local-state"><span class="local-dot"></span><span><strong>Penyimpanan lokal</strong><small>Database di perangkat ini</small></span></div></div>
+      <div class="sidebar-bottom"><div class="local-state"><span class="local-dot" :class="{ 'cloud-dot': store.mode === 'cloud' }"></span><span><strong>{{ storageTitle }}</strong><small>{{ storageNote }}</small></span></div><button class="text-button sidebar-signout" @click="signOut"><LogOut :size="15" /> Keluar</button></div>
     </aside>
     <div class="shell-main">
       <div class="topbar">

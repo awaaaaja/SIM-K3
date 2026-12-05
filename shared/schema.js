@@ -48,6 +48,11 @@ export const defaultSettings = {
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const profilePath = (id) => `/p/${encodeURIComponent(id)}`
+
+export function newRecord(input, id = crypto.randomUUID()) {
+  const now = new Date().toISOString()
+  return { ...personSchema.parse(input), id, photo: null, documents: [], archived: false, publishedAt: null, createdAt: now, updatedAt: now }
+}
 export const fileSchema = z.object({
   id: z.uuid(), name: z.string().min(1).max(255),
   mime: z.enum(['image/jpeg', 'image/png', 'application/pdf']),

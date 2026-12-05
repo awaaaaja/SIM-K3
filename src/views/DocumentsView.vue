@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ChevronDown, Download, Eye, FileText, Search, Trash2, Upload } from 'lucide-vue-next'
-import { formatDate, sizeLabel } from '../lib.js'
+import { formatDate, json, sizeLabel, uploadFiles } from '../lib.js'
 import { useAdmin } from '../store.js'
 import Heading from '../components/Heading.vue'
 import UiButton from '../components/UiButton.vue'
@@ -28,9 +28,15 @@ async function upload() {
   error.value = ''
   try {
     if (chosen.value.length > 10) throw new Error('Pilih maksimal 10 dokumen per unggahan.')
-    const data = new FormData()
-    for (const file of chosen.value) data.append('documents', file)
-    const record = await store.mutate(`/${target.value}/documents`, { method: 'POST', body: data })
+    let record
+    if (store.uploadMode === 'direct') {
+      const documents = await uploadFiles(chosen.value, 'document')
+      record = await store.mutate(`/${target.value}/documents`, json('POST', { documents }))
+    } else {
+      const data = new FormData()
+      for (const file of chosen.value) data.append('documents', file)
+      record = await store.mutate(`/${target.value}/documents`, { method: 'POST', body: data })
+    }
     if (!record.syncPending) store.notify('Dokumen diunggah.')
     open.value = false
   } catch (exception) { error.value = exception.message }

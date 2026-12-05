@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Camera, FileText, Paperclip, QrCode, Save, UploadCloud, X } from 'lucide-vue-next'
 import { fields } from '../../shared/schema.js'
+import { json, uploadFiles } from '../lib.js'
 import { useAdmin } from '../store.js'
 import Heading from '../components/Heading.vue'
 import UiButton from '../components/UiButton.vue'
@@ -40,12 +41,23 @@ async function save() {
   busy.value = true
   error.value = ''
   try {
-    const data = new FormData()
-    data.append('record', JSON.stringify(form))
-    if (photo.value) data.append('photo', photo.value)
-    if (removePhoto.value) data.append('removePhoto', 'true')
-    for (const file of documents.value) data.append('documents', file)
-    const record = await store.mutate(editing ? `/${original.id}` : '', { method: editing ? 'PUT' : 'POST', body: data })
+    let record
+    if (store.uploadMode === 'direct') {
+      const uploadedPhoto = photo.value ? (await uploadFiles([photo.value], 'photo'))[0] : null
+      const uploadedDocuments = documents.value.length ? await uploadFiles(documents.value, 'document') : []
+      const payload = { record: form }
+      if (uploadedPhoto) payload.photo = uploadedPhoto
+      if (removePhoto.value) payload.removePhoto = true
+      if (uploadedDocuments.length) payload.documents = uploadedDocuments
+      record = await store.mutate(editing ? `/${original.id}` : '', json(editing ? 'PUT' : 'POST', payload))
+    } else {
+      const data = new FormData()
+      data.append('record', JSON.stringify(form))
+      if (photo.value) data.append('photo', photo.value)
+      if (removePhoto.value) data.append('removePhoto', 'true')
+      for (const file of documents.value) data.append('documents', file)
+      record = await store.mutate(editing ? `/${original.id}` : '', { method: editing ? 'PUT' : 'POST', body: data })
+    }
     if (!record.syncPending) store.notify(editing ? 'Data personel diperbarui.' : 'Personel disimpan. QR siap diunduh.')
     await router.push(editing ? `/personnel/${record.id}/detail` : `/qr-generator?id=${record.id}`)
   } catch (exception) { error.value = exception.message }

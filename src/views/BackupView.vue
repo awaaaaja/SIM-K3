@@ -35,11 +35,12 @@ async function restore() {
 </script>
 
 <template>
-  <Heading title="Backup & Restore" description="Cadangkan atau pulihkan database lokal tanpa internet." />
+  <Heading title="Backup & Restore" :description="store.mode === 'cloud' ? 'Cadangkan atau pulihkan data personel dari Supabase.' : 'Cadangkan atau pulihkan database lokal tanpa internet.'" />
   <div class="backup-grid">
     <section class="panel side-panel backup-card"><span class="stat-icon tone-blue"><DatabaseBackup :size="24" /></span><h2>Unduh Cadangan</h2><p>Satu file ZIP memuat data personel, foto, dokumen asli, dan pengaturan aplikasi.</p><UiButton :disabled="!!busy" @click="save"><Download :size="18" /> {{ busy === 'download' ? 'Menyiapkan ZIP…' : 'Unduh Backup' }}</UiButton></section>
     <section class="panel side-panel backup-card"><span class="stat-icon tone-teal"><FolderUp :size="24" /></span><h2>Pulihkan Cadangan</h2><p>Data dengan ID yang sama diperbarui. Personel lain tetap tersimpan.</p><label class="field"><span>File ZIP SIM-K3</span><input type="file" accept=".zip,application/zip" @change="file = $event.target.files[0]" /></label><UiButton variant="outline" :disabled="!file || !!busy" @click="error = ''; open = true"><Upload :size="17" /> Pulihkan Backup</UiButton></section>
   </div>
+  <p v-if="store.mode === 'cloud'" class="feedback-info">Pada mode cloud, cadangan diunduh dari Supabase. Pemulihan melalui Vercel dibatasi ukuran unggahan; untuk cadangan besar, gunakan dashboard Supabase.</p>
   <p v-if="error && !open" class="feedback-error" role="alert">{{ error }}</p>
   <UiDialog :open="open" title="Pulihkan cadangan" description="Data yang ID-nya sama dan pengaturan saat ini akan diperbarui dari file ZIP." @update:open="!busy && (open = $event)"><p v-if="error" class="feedback-error" role="alert">{{ error }}</p><div class="dialog-actions"><UiButton variant="outline" :disabled="!!busy" @click="open = false">Batal</UiButton><UiButton :disabled="!!busy" @click="restore">{{ busy ? 'Memulihkan…' : 'Pulihkan' }}</UiButton></div></UiDialog>
 </template>
