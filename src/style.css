@@ -279,6 +279,13 @@ a.person-cell:hover strong { color: var(--primary-dark); }
 .internal-profile { --profile-art: url('./assets/profile-frame.jpg'); container-type: inline-size; width: min(100%, 720px); margin: 0 auto; overflow: hidden; background: #fff; }
 .profile-header, .profile-footer, .profile-data::before { background-image: var(--profile-art); background-repeat: no-repeat; background-size: 100% 150cqw; }
 .profile-header { position: relative; height: 64cqw; background-position: top center; }
+.profile-ministry-mark, .profile-footer-marks {
+  position: absolute;
+  height: auto;
+  mask-image: linear-gradient(to right, transparent, #000 2%, #000 98%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent);
+  mask-composite: intersect;
+}
+.profile-ministry-mark { top: 9.96cqw; left: 28.22cqw; width: 43.85cqw; }
 .profile-portrait { position: absolute; top: 29.4cqw; left: 50%; transform: translateX(-50%); width: 25.35cqw; aspect-ratio: 1; }
 .profile-portrait .person-avatar { display: grid; width: 100%; height: 100%; font-size: 7cqw; }
 .profile-data { position: relative; isolation: isolate; display: grid; align-content: start; min-height: 50cqw; margin: 0; padding: 0 8.55cqw 2cqw; }
@@ -289,7 +296,8 @@ a.person-cell:hover strong { color: var(--primary-dark); }
 .profile-data dt { font-weight: 800; text-transform: uppercase; color: #0b0c0d; }
 .profile-data dd { position: relative; margin: 0; color: #0b1535; font-weight: 750; overflow-wrap: anywhere; }
 .profile-data dd::before { content: ':'; position: absolute; left: -2.6cqw; color: #0b0c0d; }
-.profile-footer { height: 36cqw; background-position: center bottom; }
+.profile-footer { position: relative; height: 36cqw; background-position: center bottom; }
+.profile-footer-marks { bottom: 7.03cqw; left: 14.45cqw; width: 71.29cqw; }
 
 .card-workspace { max-width: 840px; }
 .card-access-notice { margin: 0 18px 12px; }
