@@ -4,6 +4,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/api/admin", "destination": "/api/admin-proxy?rest=" },
+    { "source": "/api/admin/:path*", "destination": "/api/admin-proxy?rest=:path*" },
     { "source": "/p/:path*", "destination": "/index.html" },
     { "source": "/dashboard", "destination": "/index.html" },
     { "source": "/personnel", "destination": "/index.html" },

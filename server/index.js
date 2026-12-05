@@ -22,6 +22,27 @@ const locks = new Map()
 
 const route = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
 
+// Vercel sudah memberi req.body untuk JSON pada Node runtime. Parser Express
+// hanya dipakai bila body belum tersedia, misalnya pada server lokal.
+function jsonBody(limit) {
+  const parser = express.json({ limit })
+  return (req, res, next) => {
+    if (req.body !== undefined) {
+      if (typeof req.body === 'string' || Buffer.isBuffer(req.body)) {
+        try { req.body = JSON.parse(Buffer.isBuffer(req.body) ? req.body.toString('utf8') : req.body) }
+        catch { return next(Object.assign(new SyntaxError('Format data tidak valid.'), { status: 400 })) }
+      }
+      return next()
+    }
+    return parser(req, res, next)
+  }
+}
+
+function rawBody(type, limit) {
+  const parser = express.raw({ type, limit })
+  return (req, res, next) => (Buffer.isBuffer(req.body) ? next() : parser(req, res, next))
+}
+
 function runForPerson(id, operation) {
   const previous = locks.get(id) ?? Promise.resolve()
   const next = previous.catch(() => {}).then(operation)
@@ -132,10 +153,10 @@ publicRoutes.get('/public-profile', route(async (req, res) => res.json(await ser
 publicRoutes.get('/public-files/:personId/:fileId', route(async (req, res) => sendFile(res, await requirePerson(req.params.personId, true), req.params.fileId, req.query.download === '1', true)))
 
 auth.get('/session', (req, res) => res.json(sessionInfo(req)))
-auth.post('/login', express.json({ limit: '16kb' }), route((req, res) => login(req, res)))
+auth.post('/login', jsonBody('16kb'), route((req, res) => login(req, res)))
 auth.post('/logout', (req, res) => logout(req, res))
 
-admin.use(express.json({ limit: '10mb' }))
+admin.use(jsonBody('10mb'))
 
 admin.get('/bootstrap', route(async (_req, res) => {
   const [personnel, settings] = await Promise.all([store.listPersonnel(), store.getSettings()])
@@ -271,7 +292,7 @@ admin.delete('/personnel/:id/publish', route(async (req, res) => {
 
 admin.put('/settings', route(async (req, res) => res.json(await store.saveSettings(req.body))))
 admin.get('/backup', route(async (_req, res) => res.attachment(`sim-k3-backup-${new Date().toISOString().slice(0, 10)}.zip`).send(await makeBackup())))
-admin.post('/backup', express.raw({ type: 'application/zip', limit: '512mb' }), route(async (req, res) => {
+admin.post('/backup', rawBody('application/zip', '512mb'), route(async (req, res) => {
   if (!Buffer.isBuffer(req.body)) throw problem('Pilih file ZIP backup SIM-K3.')
   if (locks.size) throw problem('Tunggu hingga perubahan personel selesai sebelum memulihkan backup.', 409)
   res.json({ restored: await restoreBackup(req.body) })
