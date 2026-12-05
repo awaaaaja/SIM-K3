@@ -9,6 +9,7 @@ const props = defineProps({ person: { type: Object, required: true }, theme: { t
 const details = computed(() => [
   ['Nama', props.person.name],
   ...((props.theme?.showBirth ?? defaultSettings.theme.showBirth) ? [['Tempat lahir', props.person.birthPlace], ['Tanggal lahir', props.person.birthDate]] : []),
+  ['Golongan darah', props.person.bloodType],
   ['Jenis personel', props.person.personnelType], ['Jenis alat', props.person.equipmentType], ['Klasifikasi', props.person.classification],
   ['No registrasi', props.person.registration], ['Kelas', props.person.grade], ['Masa berlaku', props.person.expiryDate],
 ])

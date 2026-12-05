@@ -14,7 +14,7 @@ const address = computed(() => person.value ? scanHref(person.value.id, store.se
 </script>
 
 <template>
-  <Heading title="Generate Card" description="Buat kartu identitas personel dengan QR yang sudah terhubung ke profilnya.">
+  <Heading title="Generate Card" description="Buat kartu personel dari master template dengan data dan QR dinamis, lalu unduh sebagai PNG atau PDF.">
     <UiButton v-if="person" :to="`/qr-generator?id=${person.id}`" variant="outline"><QrCode :size="17" /> QR Generator</UiButton>
   </Heading>
   <section v-if="person" class="panel card-workspace">

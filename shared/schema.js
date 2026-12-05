@@ -4,6 +4,8 @@ export const fields = [
   ['name', 'Nama lengkap', 'Masukkan nama lengkap'],
   ['birthPlace', 'Tempat lahir', 'Masukkan tempat lahir'],
   ['birthDate', 'Tanggal lahir'],
+  ['bloodType', 'Golongan darah', 'A / B / AB / O'],
+  ['companyName', 'Nama perusahaan', 'Masukkan nama perusahaan'],
   ['personnelType', 'Jenis personel', 'Masukkan jenis personel'],
   ['equipmentType', 'Jenis alat', 'Masukkan jenis alat'],
   ['classification', 'Klasifikasi', 'Masukkan klasifikasi'],
@@ -17,7 +19,8 @@ const date = z.union([z.iso.date(), z.literal('')]).default('')
 export const personSchema = z.object({
   name: z.string().trim().min(1, 'Nama lengkap wajib diisi.').max(180),
   registration: z.string().trim().min(1, 'Nomor registrasi wajib diisi.').max(180),
-  birthPlace: short, birthDate: date, personnelType: short, equipmentType: short,
+  birthPlace: short, birthDate: date, bloodType: short, personnelType: short, equipmentType: short,
+  companyName: z.string().trim().max(180).optional(),
   classification: short, grade: short, expiryDate: date,
 })
 

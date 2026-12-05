@@ -86,7 +86,7 @@ if (!db.prepare("SELECT 1 FROM app_meta WHERE key = 'initialized'").get()) {
         savePerson({ ...newRecord({ name, personnelType, equipmentType, classification, registration, grade, expiryDate: dateFromToday(days) }), demo: true })
       }
       const demo = newRecord({
-        name: 'Haikal Fatwa Rachmansyah', birthPlace: 'Padang', birthDate: '2002-10-21',
+        name: 'Haikal Fatwa Rachmansyah', birthPlace: 'Padang', birthDate: '2002-10-21', bloodType: 'O',
         personnelType: 'Pekerja', equipmentType: 'Di Ketinggian', classification: 'Tenaga Kerja Pada Ketinggian',
         registration: 'PK3-20261123001', grade: 'Tingkat 2', expiryDate: '2031-10-21',
       }, '0eaee530-5cb1-4be1-ab41-f5c3d7776bb3')

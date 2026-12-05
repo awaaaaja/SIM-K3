@@ -24,11 +24,11 @@ async function save() {
 </script>
 
 <template>
-  <Heading title="Template" description="Atur data pada hasil scan dan nama organisasi pada kartu."><UiButton href="/p/contoh" target="_blank" rel="noopener" variant="outline">Buka Contoh Profil</UiButton></Heading>
+  <Heading title="Template" description="Atur data yang tampil pada hasil scan dan pratinjau profil."><UiButton href="/p/contoh" target="_blank" rel="noopener" variant="outline">Buka Contoh Profil</UiButton></Heading>
   <div class="detail-layout template-layout">
     <form class="panel side-panel stack" @submit.prevent="save">
       <h2>Pengaturan Profil dan Kartu</h2>
-      <label class="field"><span>Nama organisasi pada kartu</span><input v-model="theme.organization" required maxlength="90" /></label>
+      <label class="field"><span>Nama organisasi</span><input v-model="theme.organization" required maxlength="90" /></label>
       <label class="check-label"><input v-model="theme.showBirth" type="checkbox" /> Tampilkan tempat dan tanggal lahir</label>
       <p class="feedback-info">Sinkronkan kembali profil yang sudah dipublikasikan untuk menerapkan template baru.</p>
       <p v-if="error" class="feedback-error" role="alert">{{ error }}</p>

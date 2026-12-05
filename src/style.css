@@ -303,14 +303,14 @@ a.person-cell:hover strong { color: var(--primary-dark); }
 .card-access-notice { margin: 0 18px 12px; }
 .identity-card-stage { display: grid; justify-items: center; gap: 13px; padding: 14px; }
 .identity-card-status { display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 150px; color: var(--muted); }
-.identity-card-preview { display: block; width: min(100%, 690px); height: auto; border-radius: 2.5%; box-shadow: 0 0 0 1px #dce2ed, 0 8px 21px #243e6122; }
+.identity-card-preview { display: block; width: min(100%, 690px); height: auto; border-radius: 8px; box-shadow: 0 0 0 1px #dce2ed, 0 8px 21px #243e6122; }
 .identity-card-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 4px; }
 .identity-card-print { display: none; }
 
 @media print {
   body:has(.identity-card-print) #app { display: none; }
   body:has(.identity-card-print) { min-width: 0; background: white; }
-  .identity-card-print { display: block; width: 85.6mm; height: 54mm; margin: 0; print-color-adjust: exact; }
+  .identity-card-print { display: block; width: 85.6mm; height: auto; margin: 0; print-color-adjust: exact; }
 }
 
 @media (max-width: 1220px) {
