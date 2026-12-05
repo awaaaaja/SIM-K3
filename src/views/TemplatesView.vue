@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref } from 'vue'
-import { Check, Monitor, Save, Smartphone } from 'lucide-vue-next'
+import { Monitor, Save, Smartphone } from 'lucide-vue-next'
 import { defaultSettings } from '../../shared/schema.js'
 import { profileExample } from '../profile-example.js'
 import { useAdmin } from '../store.js'
@@ -11,7 +11,6 @@ import UiButton from '../components/UiButton.vue'
 const store = useAdmin()
 const theme = reactive({ ...store.settings.theme })
 const device = ref('mobile'), busy = ref(false), error = ref('')
-const palette = [['#1456d9', 'Biru'], ['#087b71', 'Hijau'], ['#4338a5', 'Ungu'], ['#19386a', 'Navy']]
 
 async function save() {
   busy.value = true
@@ -25,12 +24,11 @@ async function save() {
 </script>
 
 <template>
-  <Heading title="Template" description="Atur tampilan profil yang dibuka saat QR dipindai."><UiButton href="/p/contoh" target="_blank" rel="noopener" variant="outline">Buka Contoh Profil</UiButton></Heading>
+  <Heading title="Template" description="Atur data pada hasil scan dan nama organisasi pada kartu."><UiButton href="/p/contoh" target="_blank" rel="noopener" variant="outline">Buka Contoh Profil</UiButton></Heading>
   <div class="detail-layout template-layout">
     <form class="panel side-panel stack" @submit.prevent="save">
-      <h2>Desain Profil Internal</h2>
-      <label class="field"><span>Nama organisasi</span><input v-model="theme.organization" required maxlength="90" /></label>
-      <fieldset class="field"><legend>Warna identitas</legend><div class="palette"><button v-for="[color, label] in palette" :key="color" type="button" :style="{ backgroundColor: color }" :aria-label="label" :aria-pressed="theme.color === color" @click="theme.color = color"><Check v-if="theme.color === color" :size="18" /></button></div></fieldset>
+      <h2>Pengaturan Profil dan Kartu</h2>
+      <label class="field"><span>Nama organisasi pada kartu</span><input v-model="theme.organization" required maxlength="90" /></label>
       <label class="check-label"><input v-model="theme.showBirth" type="checkbox" /> Tampilkan tempat dan tanggal lahir</label>
       <p class="feedback-info">Sinkronkan kembali profil yang sudah dipublikasikan untuk menerapkan template baru.</p>
       <p v-if="error" class="feedback-error" role="alert">{{ error }}</p>
