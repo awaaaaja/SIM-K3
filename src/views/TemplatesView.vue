@@ -24,7 +24,7 @@ async function save() {
 </script>
 
 <template>
-  <Heading title="Template" description="Atur data yang tampil pada hasil scan dan pratinjau profil."><UiButton href="/p/contoh" target="_blank" rel="noopener" variant="outline">Buka Contoh Profil</UiButton></Heading>
+  <Heading title="Template" description="Atur data yang tampil pada hasil scan dan kartu internal."><UiButton href="/p/contoh" target="_blank" rel="noopener" variant="outline">Buka Contoh Profil</UiButton></Heading>
   <div class="detail-layout template-layout">
     <form class="panel side-panel stack" @submit.prevent="save">
       <h2>Pengaturan Profil dan Kartu</h2>

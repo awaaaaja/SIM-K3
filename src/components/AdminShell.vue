@@ -12,7 +12,7 @@ const router = useRouter()
 const menuOpen = ref(false)
 const notifications = ref(false)
 const groups = [
-  { title: 'MENU UTAMA', items: [['/dashboard', 'Dashboard', LayoutDashboard], ['/personnel', 'Data Personel', UsersRound], ['/documents', 'Dokumen Personel', Files], ['/qr-generator', 'QR Generator', QrCode]] },
+  { title: 'MENU UTAMA', items: [['/dashboard', 'Dashboard', LayoutDashboard], ['/personnel', 'Data Personel', UsersRound], ['/documents', 'Dokumen Personel', Files], ['/qr-generator', 'QR Card Generator', QrCode]] },
   { title: 'PENGELOLAAN', items: [['/templates', 'Template', LayoutTemplate], ['/settings', 'Pengaturan', Settings], ['/backup', 'Backup & Restore', DatabaseBackup]] },
 ]
 const expiring = computed(() => store.personnel.filter((person) => {

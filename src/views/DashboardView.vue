@@ -29,7 +29,7 @@ const label = (days) => days < 0 ? 'Kedaluwarsa' : days === 0 ? 'Hari ini' : `${
   <Heading title="Dashboard" description="Pantau personel, dokumen, dan QR K3 dalam satu tempat."><UiButton to="/personnel/create"><Plus :size="18" /> Tambah Personel</UiButton></Heading>
   <section class="dashboard-banner">
     <div class="banner-copy"><span class="banner-icon"><ShieldCheck :size="21" /></span><div><h2>Sistem Manajemen Personel K3</h2><p>Kelola dokumen asli dan bagikan profil personel melalui QR Code.</p></div></div>
-    <UiButton to="/qr-generator" variant="white"><QrCode :size="17" /> QR Generator</UiButton>
+    <UiButton to="/qr-generator" variant="white"><QrCode :size="17" /> QR Card Generator</UiButton>
     <div class="banner-art" aria-hidden="true"><ShieldCheck :size="179" :stroke-width="0.65" /></div>
   </section>
   <section class="stats-grid" aria-label="Ringkasan dashboard">

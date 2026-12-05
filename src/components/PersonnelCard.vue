@@ -21,14 +21,14 @@ function clearImage() {
   canvas.value = null
 }
 
-watch(() => [props.person, props.address], async ([person, address], _old, onCleanup) => {
+watch(() => [props.person, props.address, props.theme], async ([person, address, theme], _old, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   clearImage()
   busy.value = true
   error.value = ''
   try {
-    const rendered = await renderCard(person, address, controller.signal)
+    const rendered = await renderCard(person, address, theme, controller.signal)
     if (controller.signal.aborted) return
     const result = await cardPng(rendered)
     if (controller.signal.aborted) return
@@ -47,11 +47,14 @@ function saveImage() {
 }
 
 async function savePdf() {
-  if (!canvas.value || pdfBusy.value) return
+  const rendered = canvas.value
+  if (!rendered || pdfBusy.value) return
+  const name = `kartu-k3-${fileSlug(props.person.registration)}.pdf`
   pdfBusy.value = true
   error.value = ''
   try {
-    download(await cardPdf(canvas.value), `kartu-k3-${fileSlug(props.person.registration)}.pdf`)
+    const pdf = await cardPdf(rendered)
+    if (canvas.value === rendered) download(pdf, name)
   } catch {
     error.value = 'PDF kartu tidak dapat dibuat. Coba lagi.'
   } finally {
@@ -68,7 +71,7 @@ onBeforeUnmount(clearImage)
     <div v-if="busy" class="identity-card-status" role="status"><span class="spinner"></span> Menyiapkan kartu personel…</div>
     <p v-else-if="error && !image" class="feedback-error" role="alert">{{ error }}</p>
     <template v-else-if="image">
-      <img class="identity-card-preview" :src="image" :alt="`Kartu internal ${person.name} dengan QR profil`" width="2528" height="1692" />
+      <img class="identity-card-preview" :src="image" :alt="`Kartu internal ${person.name} dengan QR profil`" width="1712" height="1080" />
       <div class="identity-card-actions">
         <UiButton @click="saveImage"><Download :size="17" /> Unduh PNG</UiButton>
         <UiButton variant="outline" :disabled="pdfBusy" @click="savePdf"><FileDown :size="17" /> {{ pdfBusy ? 'Menyiapkan PDF…' : 'Unduh PDF' }}</UiButton>
