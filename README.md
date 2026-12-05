@@ -15,7 +15,7 @@ Buka [dashboard lokal](http://127.0.0.1:5173/dashboard). Data tersimpan di `data
 
 Gunakan **Impor Excel** untuk memasukkan data dari lembar pertama `.xlsx` atau dari `.csv`. Nama lengkap dan nomor registrasi wajib diisi. Masukkan nomor registrasi sebagai teks di Excel agar nol di depan tetap dipertahankan. Tanggal menerima format `yyyy-mm-dd`, `dd/mm/yyyy`, atau sel tanggal Excel.
 
-Pilih **Generate Card** di Detail Personel atau QR Generator untuk mengunduh kartu PNG 1712 × 1080 atau mencetaknya pada ukuran 85,6 × 54 mm. Kartu mengambil foto, nama, klasifikasi, nomor registrasi, kelas, dan masa berlaku dari data personel. Pilihan **Kartu QR** juga tersedia pada halaman hasil pemindaian.
+Pilih **Generate Card** di Detail Personel atau QR Generator untuk mengunduh kartu internal PNG 1712 × 1080 atau mencetaknya pada ukuran 85,6 × 54 mm. Kartu mengambil foto dan data dari profil personel. Tempat dan tanggal lahir mengikuti pengaturan **Template**. Pilihan **Kartu QR** juga tersedia pada halaman hasil pemindaian.
 
 Untuk menjalankan hasil build dari Express, gunakan `npm run build` kemudian `npm start` dan buka [port 4310](http://127.0.0.1:4310). Untuk memindai dari HP di jaringan yang sama, tetapkan `LAN_PORT` sebelum `npm start` dan isi alamat IP perangkat serta port itu di **Pengaturan → Domain Pemindaian**. Contoh `http://192.168.1.10:4311`. Listener LAN hanya melayani halaman scan, aset, dan API scan. Siapa pun di jaringan yang memiliki tautan personel aktif dapat membuka halaman scan LAN tersebut.
 

@@ -7,8 +7,9 @@ const height = 540
 const scale = 2
 const navy = '#12213d'
 const muted = '#465777'
+const red = '#b82031'
 
-function write(ctx, text, x, y, { width: maxWidth, size = 22, min = 16, weight = 600, color = navy, align = 'left' }) {
+function write(ctx, text, x, y, { width: maxWidth, size = 22, min = Math.min(16, size), weight = 600, color = navy, align = 'left' }) {
   let value = String(text || '—')
   for (let current = size; current >= min; current -= 1) {
     ctx.font = `${weight} ${current}px "Segoe UI", system-ui, sans-serif`
@@ -32,33 +33,12 @@ function roundedBox(ctx, x, y, w, h, radius, fill) {
   ctx.fill()
 }
 
-function drawShield(ctx) {
-  ctx.save()
-  ctx.translate(39, 32)
-  ctx.strokeStyle = '#fff'
-  ctx.lineWidth = 3
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.beginPath()
-  ctx.moveTo(23, 0)
-  ctx.quadraticCurveTo(32, 7, 45, 10)
-  ctx.lineTo(45, 25)
-  ctx.quadraticCurveTo(44, 44, 23, 52)
-  ctx.quadraticCurveTo(2, 44, 1, 25)
-  ctx.lineTo(1, 10)
-  ctx.quadraticCurveTo(14, 7, 23, 0)
-  ctx.moveTo(15, 26)
-  ctx.lineTo(21, 32)
-  ctx.lineTo(32, 20)
-  ctx.stroke()
-  ctx.restore()
-}
-
 function drawPortrait(ctx, photo, person) {
-  const x = 37, y = 166, w = 155, h = 216
-  roundedBox(ctx, x, y, w, h, 14, '#e7ebf2')
+  const x = 207, y = 329, w = 120, h = 160
+  roundedBox(ctx, x - 2, y - 2, w + 4, h + 4, 8, '#db9da4')
+  roundedBox(ctx, x, y, w, h, 6, '#e7ebf2')
   if (!photo) {
-    write(ctx, initials(person.name), x + w / 2, y + h / 2, { size: 46, weight: 750, align: 'center' })
+    write(ctx, initials(person.name), x + w / 2, y + h / 2, { size: 38, weight: 750, align: 'center' })
     return
   }
   ctx.save()
@@ -77,7 +57,7 @@ async function loadPhoto(url, signal) {
 }
 
 export async function makeCardImage(person, address, theme = defaultSettings.theme, signal) {
-  const qrSize = 184
+  const qrSize = 162
   const qr = await QRCode.toCanvas(address, { width: qrSize * scale, margin: 4, errorCorrectionLevel: 'M' })
   const photo = await loadPhoto(person.photo?.url, signal)
   const canvas = document.createElement('canvas')
@@ -85,51 +65,56 @@ export async function makeCardImage(person, address, theme = defaultSettings.the
   canvas.height = height * scale
   const ctx = canvas.getContext('2d')
   ctx.scale(scale, scale)
+  ctx.save()
   ctx.beginPath()
-  ctx.roundRect(0, 0, width, height, 21)
+  ctx.roundRect(2, 2, width - 4, height - 4, 24)
   ctx.clip()
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, width, height)
 
-  const header = ctx.createLinearGradient(0, 0, width, 142)
-  header.addColorStop(0, '#a4132d')
-  header.addColorStop(1, '#ce313c')
-  ctx.fillStyle = header
-  ctx.fillRect(0, 0, width, 122)
-  ctx.fillStyle = '#ffffff22'
-  ctx.beginPath()
-  ctx.moveTo(755, 0)
-  ctx.lineTo(856, 0)
-  ctx.lineTo(856, 122)
-  ctx.lineTo(681, 122)
-  ctx.closePath()
-  ctx.fill()
+  ctx.fillStyle = red
+  ctx.fillRect(0, 0, width, 114)
+  write(ctx, 'KARTU INTERNAL PERSONEL K3', width / 2, 45, { width: 770, size: 34, weight: 780, color: '#fff', align: 'center' })
+  const organization = theme.organization || defaultSettings.theme.organization
+  write(ctx, organization, width / 2, 83, { width: 730, size: 20, min: 15, color: '#fff', align: 'center' })
 
-  drawShield(ctx)
-  write(ctx, 'Kartu Internal Personel K3', 99, 50, { width: 590, size: 32, weight: 760, color: '#fff' })
-  write(ctx, theme.organization || defaultSettings.theme.organization, 100, 84, { width: 585, size: 19, min: 14, color: '#fff' })
-  try { drawPortrait(ctx, photo, person) } finally { photo?.close() }
+  write(ctx, 'Nomor registrasi', 32, 143, { size: 18, color: muted })
+  write(ctx, person.registration, 220, 143, { width: 600, size: 24, weight: 760 })
+  ctx.fillStyle = '#ecd8db'
+  ctx.fillRect(32, 167, width - 64, 1)
 
-  const dataLeft = 221
-  write(ctx, person.name, dataLeft, 181, { width: 381, size: 35, min: 20, weight: 760 })
-  write(ctx, person.classification || person.personnelType || 'Personel K3', dataLeft, 218, { width: 370, color: muted, size: 18 })
-  const details = [['Nomor registrasi', person.registration], ['Kelas', person.grade], ['Masa berlaku', formatDate(person.expiryDate)]]
-  details.forEach(([label, value], index) => {
-    const y = 269 + index * 57
-    write(ctx, label, dataLeft, y, { size: 15, color: muted })
-    write(ctx, value, dataLeft, y + 23, { width: 365, size: 22, weight: 700 })
+  const birth = [person.birthPlace, person.birthDate && formatDate(person.birthDate)].filter(Boolean).join(', ')
+  const rows = [
+    ['Nama lengkap', person.name],
+    ...((theme.showBirth ?? defaultSettings.theme.showBirth) && birth ? [['Tempat, tanggal lahir', birth]] : []),
+    ['Jenis personel', person.personnelType],
+    ['Masa berlaku', formatDate(person.expiryDate)],
+  ]
+  rows.forEach(([label, value], index) => {
+    const y = 196 + index * 34
+    write(ctx, label, 32, y, { width: 181, size: 18, color: muted })
+    write(ctx, value, 220, y, { width: 600, size: 23, weight: 710 })
   })
 
-  roundedBox(ctx, 621, 158, 201, 252, 12, '#f1f4f9')
-  roundedBox(ctx, 629, 171, qrSize, qrSize, 5, '#fff')
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(qr, 629, 171, qrSize, qrSize)
-  write(ctx, 'Pindai QR profil', 721, 382, { size: 17, weight: 700, align: 'center' })
+  ctx.drawImage(qr, 29, 326, qrSize, qrSize)
+  ctx.imageSmoothingEnabled = true
+  write(ctx, 'Pindai QR profil', 110, 507, { size: 16, align: 'center' })
+  try { drawPortrait(ctx, photo, person) } finally { photo?.close() }
 
-  ctx.fillStyle = '#edf1f8'
-  ctx.fillRect(0, 477, width, 63)
-  write(ctx, 'SIM-K3', 38, 507, { size: 22, weight: 780 })
-  write(ctx, 'Identitas Personel', 818, 507, { size: 17, color: muted, align: 'right' })
+  const qualification = [['Klasifikasi', person.classification], ['Jenis alat', person.equipmentType], ['Kelas', person.grade]]
+  qualification.forEach(([label, value], index) => {
+    const y = 344 + index * 54
+    write(ctx, label, 366, y, { size: 16, color: muted })
+    write(ctx, value, 366, y + 22, { width: 452, size: 22, weight: 700 })
+  })
+
+  ctx.restore()
+  ctx.beginPath()
+  ctx.roundRect(2, 2, width - 4, height - 4, 24)
+  ctx.lineWidth = 4
+  ctx.strokeStyle = red
+  ctx.stroke()
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Gambar kartu tidak dapat dibuat.')), 'image/png')
