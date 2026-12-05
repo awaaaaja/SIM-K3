@@ -2,10 +2,8 @@ Kredensial.md
 Indonesian Personnel QR Scan Template.png
 Blank Template Pill QR Scan Poster.png
 /template kartu.jpg
-/src/assets/card-template.jpg
 .env*
 data/
 .git/
 node_modules/
 dist/
-dist-public/

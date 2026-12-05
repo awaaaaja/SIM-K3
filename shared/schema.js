@@ -24,8 +24,6 @@ export const personSchema = z.object({
   classification: short, grade: short, expiryDate: date,
 })
 
-export const publicPersonSchema = personSchema.omit({ bloodType: true })
-
 export const themeSchema = z.object({
   organization: z.string().trim().min(1).max(90),
   color: z.enum(['#1456d9', '#087b71', '#4338a5', '#19386a']),

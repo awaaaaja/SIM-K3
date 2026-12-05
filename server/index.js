@@ -4,7 +4,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import express from 'express'
 import multer from 'multer'
-import { personSchema, publicPersonSchema, profilePath, uuidPattern } from '../shared/schema.js'
+import { personSchema, profilePath, uuidPattern } from '../shared/schema.js'
 import { cloudClient, publishProfile, unpublishProfile } from './cloud.js'
 import { detectedMime, makeBackup, restoreBackup } from './backup.js'
 import { allPersonnel, fileContents, filePath, getPerson, getSettings, newRecord, removePerson, savePerson, saveSettings, transaction } from './database.js'
@@ -41,7 +41,7 @@ function serialize(person, publicView = false) {
   const files = { photo: withUrl(person.photo), documents: person.documents.map(withUrl) }
   if (!publicView) return { ...person, ...files }
   const { theme, publicBaseUrl } = getSettings()
-  const profile = publicPersonSchema.parse(person)
+  const profile = personSchema.parse(person)
   if (!theme.showBirth) Object.assign(profile, { birthDate: '', birthPlace: '' })
   const scanUrl = publicBaseUrl ? new URL(profilePath(person.id), publicBaseUrl).href : undefined
   return { id: person.id, ...profile, ...files, theme, scanUrl }
