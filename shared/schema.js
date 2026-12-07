@@ -53,12 +53,29 @@ export function newRecord(input, id = crypto.randomUUID()) {
   const now = new Date().toISOString()
   return { ...personSchema.parse(input), id, photo: null, documents: [], archived: false, publishedAt: null, createdAt: now, updatedAt: now }
 }
+export const certificateSchema = z.object({
+  number: z.string().trim().max(180).default(''),
+  trainingStart: date,
+  trainingEnd: date,
+  issueDate: date,
+  shared: z.boolean().default(false),
+  generated: z.boolean().default(false),
+})
+
 export const fileSchema = z.object({
   id: z.uuid(), name: z.string().min(1).max(255),
   mime: z.enum(['image/jpeg', 'image/png', 'application/pdf']),
   size: z.number().int().positive().max(20 * 1024 * 1024),
   uploadedAt: z.iso.datetime(),
+  // Metadata opsional agar dokumen dan backup lama tetap terbaca.
+  kind: z.enum(['document', 'certificate']).optional(),
+  certificate: certificateSchema.optional(),
 })
+
+export const isCertificate = (file) => file?.kind === 'certificate'
+export const isSharedCertificate = (file) => isCertificate(file) && file.certificate?.shared === true
+// Dokumen biasa selalu ikut profil publik; sertifikat hanya bila dibagikan.
+export const isPublicFile = (file) => !isCertificate(file) || isSharedCertificate(file)
 
 export function daysUntil(value, now = new Date()) {
   if (!value) return null

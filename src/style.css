@@ -214,6 +214,38 @@ a.person-cell:hover strong { color: var(--primary-dark); }
 .file-row strong, .file-row small { display: block; overflow-wrap: anywhere; }
 .file-row strong { font-size: .84rem; color: var(--ink); }
 .file-row small { font-size: .75rem; }
+.certificate-section { margin-top: 16px; }
+.certificate-heading { align-items: flex-start; }
+.certificate-heading h2 { display: flex; align-items: center; gap: 8px; }
+.certificate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 12px; padding: 0 19px 19px; }
+.certificate-card { display: grid; gap: 10px; padding: 13px; border: 1px solid #e3eaf5; border-radius: 10px; background: #fbfcff; min-width: 0; }
+.certificate-card-head { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.certificate-card-title { flex: 1; min-width: 0; }
+.certificate-card-title strong { display: block; font-size: .875rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.certificate-card-title small { display: block; margin-top: 2px; font-size: .75rem; color: var(--muted); }
+.certificate-card-head .status-badge { flex: none; }
+.certificate-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.certificate-meta dt { font-size: .7rem; letter-spacing: .02em; text-transform: uppercase; color: #6a7d99; }
+.certificate-meta dd { margin-top: 2px; font-size: .8rem; font-weight: 620; color: #334968; overflow-wrap: anywhere; }
+.certificate-actions { display: flex; flex-wrap: wrap; gap: 11px; padding-top: 3px; border-top: 1px solid #edf1f8; }
+.certificate-actions .text-button { background: none; border: 0; padding: 4px 0 0; cursor: pointer; }
+.certificate-actions .text-button:disabled { opacity: .55; cursor: default; }
+.certificate-actions .text-button.danger-text { color: #ad2634; }
+.certificate-empty { padding-block: 30px !important; }
+.certificate-feedback { margin: 0 19px 14px; }
+.certificate-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 13px; }
+.certificate-preview-label { font-size: .8rem; font-weight: 700; color: #425a7c; }
+.certificate-preview-box { display: grid; place-items: center; min-height: 180px; padding: 10px; border: 1px solid #dfe7f2; border-radius: 9px; background: #eef2f8; overflow: hidden; }
+.certificate-preview { display: grid; gap: 7px; width: 100%; justify-items: center; }
+.certificate-canvas-wrap { width: 100%; display: grid; place-items: center; }
+.certificate-canvas { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 3px; background: #fff; box-shadow: 0 4px 14px #243d6326; }
+.certificate-document { display: grid; place-items: center; max-height: 66vh; overflow: auto; padding: 8px; border: 1px solid #e1e8f3; border-radius: 9px; background: #eef2f8; }
+.certificate-document .pdf-document, .certificate-document .original-document { width: 100%; }
+.certificate-document .original-document { max-height: 62vh; object-fit: contain; }
+.certificate-public-label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 20px; background: #e5f6ee; color: #0b6a4a; font-size: .8rem; font-weight: 680; }
+.certificate-card .certificate-actions a.text-button { color: #1954d6; }
+.document-name { min-width: 0; }
+.document-name small { display: block; margin-top: 2px; color: var(--muted); font-size: .73rem; }
 .side-panel > .wrap-actions, .side-panel > .ui-button { margin-top: 10px; }
 .side-panel > .field { margin-top: 12px; }
 .settings-stack { max-width: 760px; }
@@ -345,6 +377,10 @@ a.person-cell:hover strong { color: var(--primary-dark); }
   .fields-grid { gap: 12px 8px; padding-inline: 12px; }
   .fields-grid input { padding-inline: 7px; }
   .panel-heading, .form-upload, .side-panel { padding-inline: 12px; }
+  .certificate-grid { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; }
+  .certificate-form-grid, .certificate-meta { grid-template-columns: minmax(0, 1fr); }
+  .certificate-heading { flex-direction: column; }
+  .certificate-feedback { margin-inline: 12px; }
   .table-tools { flex-wrap: wrap; padding: 10px; }
   .table-tools .search-field { width: 100%; }
   .scan-page { padding-inline: 0; }

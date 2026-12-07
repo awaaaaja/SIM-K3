@@ -2,17 +2,19 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Archive, ArchiveRestore, Eye, FileText, Globe, IdCard, Pencil, QrCode, Trash2, UploadCloud } from 'lucide-vue-next'
-import { fields } from '../../shared/schema.js'
+import { fields, isCertificate } from '../../shared/schema.js'
 import { api, formatDate, json, scanHref, sizeLabel } from '../lib.js'
 import { useAdmin } from '../store.js'
 import Heading from '../components/Heading.vue'
 import PersonAvatar from '../components/PersonAvatar.vue'
+import PersonnelCertificates from './PersonnelCertificates.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import UiButton from '../components/UiButton.vue'
 import UiDialog from '../components/UiDialog.vue'
 
 const route = useRoute(), router = useRouter(), store = useAdmin()
 const person = computed(() => store.personnel.find(({ id }) => id === route.params.id))
+const documents = computed(() => (person.value?.documents ?? []).filter((file) => !isCertificate(file)))
 const action = ref(''), pending = ref(false), error = ref('')
 const publication = computed(() => person.value?.publishedAt && person.value.updatedAt > person.value.publishedAt ? 'Perubahan menunggu sinkronisasi' : person.value?.publishedAt ? 'Dipublikasikan' : 'Lokal')
 const descriptions = computed(() => ({
@@ -57,10 +59,11 @@ async function confirmAction() {
       <dl class="fields-grid detail-fields"><div v-for="[key, label] in fields" :key="key"><dt>{{ label }}</dt><dd>{{ key.endsWith('Date') ? formatDate(person[key]) : person[key] || '—' }}</dd></div></dl>
     </section>
     <div class="stack">
-      <section class="panel side-panel"><h2>Dokumen asli</h2><p v-if="!person.documents.length">Belum ada dokumen.</p><a v-for="file in person.documents" :key="file.id" class="file-row" :href="file.url" target="_blank" rel="noopener"><span class="stat-icon tone-blue"><FileText :size="18" /></span><span><strong>{{ file.name }}</strong><small>{{ sizeLabel(file.size) }}</small></span><Eye :size="17" /></a><UiButton :to="`/documents?id=${person.id}`" variant="outline" size="sm"><UploadCloud :size="16" /> Kelola dokumen</UiButton></section>
+      <section class="panel side-panel"><h2>Dokumen asli</h2><p v-if="!documents.length">Belum ada dokumen.</p><a v-for="file in documents" :key="file.id" class="file-row" :href="file.url" target="_blank" rel="noopener"><span class="stat-icon tone-blue"><FileText :size="18" /></span><span><strong>{{ file.name }}</strong><small>{{ sizeLabel(file.size) }}</small></span><Eye :size="17" /></a><UiButton :to="`/documents?id=${person.id}`" variant="outline" size="sm"><UploadCloud :size="16" /> Kelola dokumen</UiButton></section>
       <section v-if="!person.archived" class="panel side-panel"><h2>Akses profil</h2><p><Globe :size="17" /> {{ publication }}</p><div class="wrap-actions"><UiButton :to="`/p/${person.id}`" target="_blank" variant="outline" size="sm"><Eye :size="16" /> Preview lokal</UiButton><UiButton v-if="person.publishedAt && store.settings.publicBaseUrl" :href="scanHref(person.id, store.settings.publicBaseUrl)" target="_blank" rel="noopener" size="sm" variant="outline">Buka profil publik</UiButton><UiButton v-if="store.cloudConfigured" size="sm" @click="openAction('publish')">{{ person.publishedAt ? 'Sinkronkan profil' : 'Publikasikan profil' }}</UiButton><UiButton v-if="person.publishedAt" size="sm" variant="ghost" @click="openAction('unpublish')">Tarik publikasi</UiButton></div></section>
       <section class="panel side-panel"><h2>Pengelolaan</h2><div class="wrap-actions"><UiButton variant="outline" size="sm" @click="openAction(person.archived ? 'restore' : 'archive')"><component :is="person.archived ? ArchiveRestore : Archive" :size="16" /> {{ person.archived ? 'Aktifkan kembali' : 'Arsipkan' }}</UiButton><UiButton variant="ghost" size="sm" class="danger-text" @click="openAction('delete')"><Trash2 :size="16" /> Hapus</UiButton></div></section>
     </div>
   </div>
+  <PersonnelCertificates v-if="person" :person="person" class="certificate-section" />
   <UiDialog :open="!!action" :title="descriptions[action]?.[0]" :description="descriptions[action]?.[1]" @update:open="!$event && !pending && (action = '')"><p v-if="error" class="feedback-error" role="alert">{{ error }}</p><div class="dialog-actions"><UiButton variant="outline" :disabled="pending" @click="action = ''">Batal</UiButton><UiButton :variant="action === 'delete' ? 'danger' : 'primary'" :disabled="pending" @click="confirmAction">{{ pending ? 'Memproses…' : 'Konfirmasi' }}</UiButton></div></UiDialog>
 </template>

@@ -4,8 +4,8 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import express from 'express'
 import multer from 'multer'
-import { newRecord, personSchema, profilePath, uuidPattern } from '../shared/schema.js'
-import { cloudClient, publishProfile, unpublishProfile } from './cloud.js'
+import { certificateSchema, isPublicFile, newRecord, personSchema, profilePath, uuidPattern } from '../shared/schema.js'
+import { cloudClient, cloudProfile, publishProfile, unpublishProfile } from './cloud.js'
 import { detectedMime, makeBackup, restoreBackup } from './backup.js'
 import * as store from './store.js'
 import { login, logout, requireAdmin, sessionInfo } from './auth.js'
@@ -65,10 +65,29 @@ function recordInput(value) {
   return value ?? {}
 }
 
+function certificateInput(value) {
+  if (value === undefined || value === null || value === '') return null
+  return certificateSchema.parse(recordInput(value))
+}
+
+function asCertificate(file, certificate) {
+  return { ...file, kind: 'certificate', certificate }
+}
+
 async function serialize(person, publicView = false) {
+  // Mode lokal memakai profil publik sebagai pratinjau, jadi cukup profil aktif.
+  // Di mode cloud pratinjau itu hanya boleh berasal dari baris publikasi.
+  if (publicView && (person.archived || (cloud && !person.publishedAt))) {
+    throw problem('Profil belum dibagikan atau telah diarsipkan.', 404)
+  }
+  const visible = publicView ? person.documents.filter(isPublicFile) : person.documents
   const [photo, documents] = await Promise.all([
     person.photo ? store.fileUrl(person.photo, person.id, { publicView }).then((url) => ({ ...person.photo, url })) : null,
-    Promise.all(person.documents.map(async (file) => ({ ...file, url: await store.fileUrl(file, person.id, { publicView }) }))),
+    Promise.all(visible.map(async (file) => ({
+      ...file,
+      url: await store.fileUrl(file, person.id, { publicView }),
+      downloadUrl: await store.fileUrl(file, person.id, { publicView, download: true }),
+    }))),
   ])
   if (!publicView) return { ...person, photo, documents }
   const { theme, publicBaseUrl } = await store.getSettings()
@@ -79,8 +98,13 @@ async function serialize(person, publicView = false) {
 }
 
 async function sendFile(response, person, id, download, publicView = false) {
+  if (publicView && (person.archived || (cloud && !person.publishedAt))) {
+    throw problem('Profil belum dibagikan atau telah diarsipkan.', 404)
+  }
   const file = [person.photo, ...person.documents].find((entry) => entry?.id === id)
   if (!file) throw problem('Berkas tidak ditemukan.', 404)
+  // Akses langsung ke berkas publik juga harus menghormati visibilitas sertifikat.
+  if (publicView && !isPublicFile(file)) throw problem('Berkas tidak ditemukan.', 404)
   if (store.mode === 'cloud') return response.redirect(302, await store.fileUrl(file, person.id, { download, publicView }))
   response.type(file.mime)
   response.setHeader('Content-Disposition', `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(file.name).replaceAll("'", '%27')}`)
@@ -149,7 +173,16 @@ async function result(record) {
   return serialize(record)
 }
 
-publicRoutes.get('/public-profile', route(async (req, res) => res.json(await serialize(await requirePerson(String(req.query.id ?? ''), true), true))))
+publicRoutes.get('/public-profile', route(async (req, res) => {
+  const id = String(req.query.id ?? '')
+  if (cloud) {
+    // Pada mode cloud, profil publik hanya dibaca dari baris publikasi Supabase.
+    const profile = uuidPattern.test(id) ? await cloudProfile(cloud, id) : null
+    if (!profile) throw problem('Profil belum dibagikan atau telah diarsipkan.', 404)
+    return res.json(profile)
+  }
+  res.json(await serialize(await requirePerson(id), true))
+}))
 publicRoutes.get('/public-files/:personId/:fileId', route(async (req, res) => sendFile(res, await requirePerson(req.params.personId, true), req.params.fileId, req.query.download === '1', true)))
 
 auth.get('/session', (req, res) => res.json(sessionInfo(req)))
@@ -238,15 +271,24 @@ admin.get('/personnel/:id/files/:fileId', route(async (req, res) => sendFile(res
 admin.post('/personnel/:id/documents', uploads.array('documents', 10), route(async (req, res) => {
   res.json(await runForPerson(req.params.id, async () => {
     const person = await requirePerson(req.params.id)
+    const certificate = certificateInput(req.body.certificate)
     let record
     if (req.is('application/json')) {
-      const documents = await directUploads(req.body.documents)
+      let documents = await directUploads(req.body.documents)
       if (!documents.length || person.documents.length + documents.length > 50) throw problem('Pilih dokumen. Maksimum 50 dokumen per personel.')
+      if (certificate) {
+        if (documents.length !== 1) throw problem('Unggah sertifikat satu per satu.')
+        documents = documents.map((file) => asCertificate(file, certificate))
+      }
       record = { ...person, documents: [...documents, ...person.documents], updatedAt: new Date().toISOString() }
       await store.savePerson(record)
     } else {
-      const documents = storeUploads(req.files ?? [])
+      let documents = storeUploads(req.files ?? [])
       if (!documents.length || person.documents.length + documents.length > 50) throw problem('Pilih dokumen. Maksimum 50 dokumen per personel.')
+      if (certificate) {
+        if (documents.length !== 1) throw problem('Unggah sertifikat satu per satu.')
+        documents = documents.map(({ file, contents }) => ({ file: asCertificate(file, certificate), contents }))
+      }
       record = { ...person, documents: [...documents.map(({ file }) => file), ...person.documents], updatedAt: new Date().toISOString() }
       await saveWithUploads(record, documents)
     }
@@ -254,6 +296,23 @@ admin.post('/personnel/:id/documents', uploads.array('documents', 10), route(asy
   }))
 }))
 
+admin.patch('/personnel/:id/documents/:fileId', route(async (req, res) => {
+  res.json(await runForPerson(req.params.id, async () => {
+    const person = await requirePerson(req.params.id)
+    const current = person.documents.find(({ id }) => id === req.params.fileId)
+    if (!current) throw problem('Dokumen tidak ditemukan.', 404)
+    if (req.body.certificate === undefined) throw problem('Data sertifikat tidak ditemukan.')
+    const certificate = certificateSchema.parse({ ...(current.certificate ?? {}), ...recordInput(req.body.certificate) })
+    const file = asCertificate(current, certificate)
+    const record = {
+      ...person,
+      documents: person.documents.map((item) => item.id === file.id ? file : item),
+      updatedAt: new Date().toISOString(),
+    }
+    await store.savePerson(record)
+    return result(record)
+  }))
+}))
 admin.delete('/personnel/:id/documents/:fileId', route(async (req, res) => {
   res.json(await runForPerson(req.params.id, async () => {
     const person = await requirePerson(req.params.id)

@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDown, Download, Eye, FileText, Search, Trash2, Upload } from 'lucide-vue-next'
-import { formatDate, json, sizeLabel, uploadFiles } from '../lib.js'
+import { Award, ChevronDown, Download, Eye, FileText, Search, Trash2, Upload } from 'lucide-vue-next'
+import { isCertificate } from '../../shared/schema.js'
+import { downloadHref, formatDate, json, sizeLabel, uploadFiles } from '../lib.js'
 import { useAdmin } from '../store.js'
 import Heading from '../components/Heading.vue'
 import UiButton from '../components/UiButton.vue'
@@ -60,7 +61,7 @@ async function remove() {
   <section class="panel">
     <div class="table-tools"><label class="search-field"><Search :size="18" /><input v-model="search" aria-label="Cari dokumen" placeholder="Cari nama dokumen atau personel…" /></label><label class="select-wrap"><select v-model="personId" aria-label="Filter personel"><option value="">Semua personel</option><option v-for="person in people" :key="person.id" :value="person.id">{{ person.name }}</option></select><ChevronDown :size="16" /></label></div>
     <div v-if="files.length" class="table-scroll"><table class="data-table"><thead><tr><th>Nama Dokumen</th><th>Personel</th><th>Tanggal Unggah</th><th>Ukuran</th><th>Aksi</th></tr></thead><tbody>
-      <tr v-for="entry in files" :key="entry.file.id"><td><a :href="entry.file.url" target="_blank" rel="noopener" class="person-cell"><span class="stat-icon tone-blue"><FileText :size="18" /></span><strong>{{ entry.file.name }}</strong></a></td><td><RouterLink :to="`/personnel/${entry.person.id}/detail`">{{ entry.person.name }}</RouterLink></td><td class="nowrap">{{ formatDate(entry.file.uploadedAt) }}</td><td class="nowrap">{{ sizeLabel(entry.file.size) }}</td><td><div class="row-actions"><a :href="entry.file.url" class="icon-button" target="_blank" rel="noopener" aria-label="Lihat dokumen"><Eye :size="18" /></a><a :href="`${entry.file.url}?download=1`" class="icon-button" aria-label="Unduh dokumen"><Download :size="18" /></a><button class="icon-button danger-text" aria-label="Hapus dokumen" @click="error = ''; removal = entry"><Trash2 :size="17" /></button></div></td></tr>
+      <tr v-for="entry in files" :key="entry.file.id"><td><a :href="entry.file.url" target="_blank" rel="noopener" class="person-cell"><span class="stat-icon" :class="isCertificate(entry.file) ? 'tone-teal' : 'tone-blue'"><component :is="isCertificate(entry.file) ? Award : FileText" :size="18" /></span><span class="document-name"><strong>{{ entry.file.name }}</strong><small v-if="isCertificate(entry.file)">{{ entry.file.certificate?.shared ? 'Sertifikat · dibagikan' : 'Sertifikat · privat' }}</small></span></a></td><td><RouterLink :to="`/personnel/${entry.person.id}/detail`">{{ entry.person.name }}</RouterLink></td><td class="nowrap">{{ formatDate(entry.file.uploadedAt) }}</td><td class="nowrap">{{ sizeLabel(entry.file.size) }}</td><td><div class="row-actions"><a :href="entry.file.url" class="icon-button" target="_blank" rel="noopener" aria-label="Lihat dokumen"><Eye :size="18" /></a><a :href="downloadHref(entry.file)" class="icon-button" aria-label="Unduh dokumen"><Download :size="18" /></a><button class="icon-button danger-text" aria-label="Hapus dokumen" @click="error = ''; removal = entry"><Trash2 :size="17" /></button></div></td></tr>
     </tbody></table></div>
     <div v-else class="empty-state"><span class="empty-icon"><FileText :size="22" /></span><strong>Tidak ada dokumen yang cocok.</strong></div>
     <div class="table-footer">{{ files.length }} dokumen</div>

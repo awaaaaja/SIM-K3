@@ -1,8 +1,9 @@
 <script setup>
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { CircleAlert, ContactRound, ExternalLink, FileText, IdCard } from 'lucide-vue-next'
-import { api, scanHref } from '../lib.js'
+import { Award, CircleAlert, ContactRound, Download, ExternalLink, FileText, IdCard } from 'lucide-vue-next'
+import { isCertificate } from '../../shared/schema.js'
+import { api, downloadHref, scanHref } from '../lib.js'
 import { profileExample } from '../profile-example.js'
 import InternalProfile from '../components/InternalProfile.vue'
 import PdfDocument from '../components/PdfDocument.vue'
@@ -41,14 +42,14 @@ watch(() => route.params.id, async (id, _old, onCleanup) => {
       <template v-if="file">
         <PdfDocument v-if="file.mime === 'application/pdf'" :url="file.url" />
         <img v-else class="original-document" :src="file.url" :alt="file.name" />
-        <div class="scan-actions"><UiButton :href="file.url" target="_blank" rel="noopener" variant="outline" size="sm"><ExternalLink :size="16" /> Buka file asli</UiButton></div>
+        <div class="scan-actions"><p v-if="isCertificate(file)" class="certificate-public-label"><Award :size="16" /> Sertifikat{{ file.certificate?.number ? ` ${file.certificate.number}` : '' }}</p><UiButton :href="file.url" target="_blank" rel="noopener" variant="outline" size="sm"><ExternalLink :size="16" /> Buka file asli</UiButton><UiButton :href="downloadHref(file)" variant="outline" size="sm"><Download :size="16" /> Unduh</UiButton></div>
       </template>
       <PersonnelCard v-else-if="selected === 'card'" :person="person" :address="address" :theme="person.theme" />
       <InternalProfile v-else :person="person" :theme="person.theme" />
       <nav class="scan-files" aria-label="Profil dan dokumen personel">
         <UiButton size="sm" :variant="selected === 'profile' ? 'primary' : 'outline'" :aria-pressed="selected === 'profile'" @click="selectView('profile')"><ContactRound :size="16" /> Profil</UiButton>
         <UiButton size="sm" :variant="selected === 'card' ? 'primary' : 'outline'" :aria-pressed="selected === 'card'" @click="selectView('card')"><IdCard :size="16" /> Kartu QR</UiButton>
-        <UiButton v-for="entry in person.documents" :key="entry.id" size="sm" :variant="selected === entry.id ? 'primary' : 'outline'" :aria-pressed="selected === entry.id" @click="selectView(entry.id)"><FileText :size="16" /> {{ entry.name }}</UiButton>
+        <UiButton v-for="entry in person.documents" :key="entry.id" size="sm" :variant="selected === entry.id ? 'primary' : 'outline'" :aria-pressed="selected === entry.id" @click="selectView(entry.id)"><component :is="isCertificate(entry) ? Award : FileText" :size="16" /> {{ isCertificate(entry) ? `Sertifikat${entry.certificate?.number ? ` ${entry.certificate.number}` : ''}` : entry.name }}</UiButton>
       </nav>
     </template>
   </main>

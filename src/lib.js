@@ -33,8 +33,18 @@ export function uploadFiles(files, kind = 'document') {
 }
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+const longDateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+const asDate = (value) => new Date(value.length === 10 ? `${value}T12:00:00` : value)
 export function formatDate(value) {
-  return value ? dateFormat.format(new Date(value.length === 10 ? `${value}T12:00:00` : value)) : '—'
+  return value ? dateFormat.format(asDate(value)) : '—'
+}
+export function formatLongDate(value) {
+  return value ? longDateFormat.format(asDate(value)) : ''
+}
+export function downloadHref(file) {
+  if (!file?.url) return ''
+  if (file.downloadUrl) return file.downloadUrl
+  return `${file.url}${file.url.includes('?') ? '&' : '?'}download=1`
 }
 
 export function initials(name) {

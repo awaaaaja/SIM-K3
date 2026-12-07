@@ -1,6 +1,6 @@
 import './config.js'
 import { createClient } from '@supabase/supabase-js'
-import { personSchema, profilePath } from '../shared/schema.js'
+import { isPublicFile, personSchema, profilePath } from '../shared/schema.js'
 
 const bucket = 'sim-k3-documents'
 const table = 'sim_k3_profiles'
@@ -16,15 +16,24 @@ export async function cloudProfile(client, id) {
   if (error) throw error
   if (!data) return null
 
-  async function signed(file) {
-    if (!file) return null
-    const { data: link, error: signError } = await client.storage.from(bucket).createSignedUrl(file.path, 300)
+  async function sign(file, download = false) {
+    const { data: link, error: signError } = await client.storage.from(bucket)
+      .createSignedUrl(file.path, 300, download ? { download: file.name } : undefined)
     if (signError) throw signError
-    const { path: _path, ...meta } = file
-    return { ...meta, url: link.signedUrl }
+    return link.signedUrl
   }
 
-  const [photo, documents] = await Promise.all([signed(data.photo), Promise.all(data.uploaded_files.map(signed))])
+  async function signed(file) {
+    if (!file) return null
+    const { path: _path, ...meta } = file
+    const [url, downloadUrl] = await Promise.all([sign(file), sign(file, true)])
+    return { ...meta, url, downloadUrl }
+  }
+
+  // Sertifikat yang belum dibagikan tidak boleh muncul di profil publik, termasuk
+  // bila baris publik lama masih menyimpan metadata tersebut.
+  const visible = (data.uploaded_files ?? []).filter(isPublicFile)
+  const [photo, documents] = await Promise.all([signed(data.photo), Promise.all(visible.map(signed))])
   return { id: data.id, ...data.profile, photo, documents, theme: data.theme }
 }
 
@@ -40,7 +49,10 @@ export async function publishProfile(client, record, { theme, publicBaseUrl }, r
 
   const existing = await client.from(table).select('uploaded_files,photo').eq('id', record.id).maybeSingle()
   if (existing.error) throw existing.error
-  const [photo, uploadedFiles] = await Promise.all([upload(record.photo), Promise.all(record.documents.map(upload))])
+  // Dokumen biasa selalu disinkronkan. Sertifikat hanya ikut bila admin memilih
+  // untuk membagikannya, sehingga sertifikat privat tidak pernah masuk ke profil publik.
+  const sharedDocuments = record.documents.filter(isPublicFile)
+  const [photo, uploadedFiles] = await Promise.all([upload(record.photo), Promise.all(sharedDocuments.map(upload))])
   const profile = personSchema.parse(record)
   if (!theme.showBirth) Object.assign(profile, { birthDate: '', birthPlace: '' })
   if (publicBaseUrl) profile.scanUrl = new URL(profilePath(record.id), publicBaseUrl).href
