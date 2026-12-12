@@ -71,7 +71,7 @@ onBeforeUnmount(clearImage)
     <div v-if="busy" class="identity-card-status" role="status"><span class="spinner"></span> Menyiapkan kartu personel…</div>
     <p v-else-if="error && !image" class="feedback-error" role="alert">{{ error }}</p>
     <template v-else-if="image">
-      <img class="identity-card-preview" :src="image" :alt="`Kartu internal ${person.name} dengan QR profil`" width="2528" height="1692" />
+      <img class="identity-card-preview" :src="image" :alt="`Kartu internal ${person.name} dengan QR profil`" width="2496" height="1664" />
       <div class="identity-card-actions">
         <UiButton @click="saveImage"><Download :size="17" /> Unduh PNG</UiButton>
         <UiButton variant="outline" :disabled="pdfBusy" @click="savePdf"><FileDown :size="17" /> {{ pdfBusy ? 'Menyiapkan PDF…' : 'Unduh PDF' }}</UiButton>

@@ -3,35 +3,28 @@ import templateUrl from './assets/card-template.jpg'
 import { imagePdf } from './pdf.js'
 import { formatDate } from './lib.js'
 
-// Kartu dirender pada resolusi asli master template (2528 x 1692 px).
-const CARD_WIDTH = 2528
-const CARD_HEIGHT = 1692
+// Kartu dirender pada resolusi asli master template (2496 x 1664 px).
+const CARD_WIDTH = 2496
+const CARD_HEIGHT = 1664
 const FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif'
 const INK = '#0a0a0a'
 
-// Koordinat seluruh elemen dinamis mengikuti master template.
+// Koordinat seluruh elemen dinamis mengikuti master "template kartu-2.jpg".
 // Nilai baseline memakai textBaseline "alphabetic" agar sejajar dengan teks statis.
 const LAYOUT = {
   fields: [
-    { key: 'registration', x: 513, baseline: 570, size: 64, maxWidth: 1080 },
-    { key: 'name', x: 283, baseline: 721, size: 64, maxWidth: 1590 },
-    { key: 'birth', x: 283, baseline: 805, size: 64, maxWidth: 1590 },
-    { key: 'companyName', x: 283, baseline: 885, size: 64, maxWidth: 1590 },
-    { key: 'expiry', x: 283, baseline: 968, size: 64, maxWidth: 1590 },
-    { key: 'bloodType', x: 2273, baseline: 570, size: 64, maxWidth: 120, align: 'left' },
+    { key: 'registration', x: 507, baseline: 561, size: 64, maxWidth: 1330 },
+    { key: 'name', x: 281, baseline: 710, size: 64, maxWidth: 2050 },
+    { key: 'birth', x: 281, baseline: 792, size: 64, maxWidth: 2050 },
+    { key: 'companyName', x: 281, baseline: 871, size: 64, maxWidth: 2050 },
+    { key: 'expiry', x: 281, baseline: 952, size: 64, maxWidth: 2050 },
+    { key: 'bloodType', x: 2288, baseline: 561, size: 64, maxWidth: 88, align: 'center' },
   ],
-  // Area teks placeholder pada template ditutup dengan latar putih sebelum ditulis ulang.
-  masks: [
-    { x: 495, y: 505, width: 1140, height: 82 },
-    { x: 2260, y: 505, width: 150, height: 82 },
-    { x: 273, y: 658, width: 1630, height: 76 },
-    { x: 273, y: 742, width: 1630, height: 76 },
-    { x: 273, y: 822, width: 1630, height: 76 },
-    { x: 273, y: 905, width: 1630, height: 80 },
-    { x: 165, y: 1024, width: 550, height: 514 },
-  ],
-  qr: { x: 196, y: 1048, size: 480 },
-  photo: { x: 775, y: 1033, width: 368, height: 507 },
+  // Area QR bawaan template ditutup lalu diganti QR dinamis. Pas foto digambar
+  // setelah latar sehingga menutup area placeholder tanpa menimpa bingkai foto.
+  qrMask: { x: 160, y: 1005, width: 550, height: 540 },
+  qr: { x: 167, y: 1010, size: 530 },
+  photo: { x: 760, y: 1009, width: 370, height: 507 },
 }
 
 let templatePromise
@@ -61,6 +54,7 @@ async function loadPhoto(url, signal) {
   }
 }
 
+// Kecilkan font sampai muat, lalu potong dengan elipsis bila masih terlalu panjang.
 function fitText(ctx, text, { size, maxWidth, weight = 700 }) {
   const raw = String(text ?? '').trim()
   const value = raw || '—'
@@ -104,7 +98,7 @@ export async function renderCard(person, address, signal) {
   const [background, photo, qr] = await Promise.all([
     loadTemplate(),
     loadPhoto(person.photo?.url, signal),
-    QRCode.toCanvas(address, { width: 960, margin: 1, errorCorrectionLevel: 'H', color: { dark: '#000000', light: '#ffffff' } }),
+    QRCode.toCanvas(address, { width: 1060, margin: 2, errorCorrectionLevel: 'H', color: { dark: '#000000', light: '#ffffff' } }),
   ])
   if (signal?.aborted) {
     photo?.close?.()
@@ -119,9 +113,14 @@ export async function renderCard(person, address, signal) {
     ctx.imageSmoothingEnabled = true
     ctx.drawImage(background, 0, 0, CARD_WIDTH, CARD_HEIGHT)
 
-    // Tutup placeholder bawaan template sebelum menulis data dinamis.
+    // Ganti area QR bawaan template dengan QR dinamis menuju halaman verifikasi.
     ctx.fillStyle = '#ffffff'
-    for (const mask of LAYOUT.masks) ctx.fillRect(mask.x, mask.y, mask.width, mask.height)
+    ctx.fillRect(LAYOUT.qrMask.x, LAYOUT.qrMask.y, LAYOUT.qrMask.width, LAYOUT.qrMask.height)
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(qr, LAYOUT.qr.x, LAYOUT.qr.y, LAYOUT.qr.size, LAYOUT.qr.size)
+    ctx.imageSmoothingEnabled = true
+
+    if (photo) drawPhoto(ctx, photo)
 
     const birth = [person.birthPlace, person.birthDate && formatDate(person.birthDate)].filter(Boolean).join(', ')
     const values = {
@@ -134,13 +133,6 @@ export async function renderCard(person, address, signal) {
     }
 
     for (const field of LAYOUT.fields) writeField(ctx, values[field.key], field)
-
-    if (photo) drawPhoto(ctx, photo)
-
-    // QR dinamis menuju halaman verifikasi internal aplikasi.
-    ctx.imageSmoothingEnabled = false
-    ctx.drawImage(qr, LAYOUT.qr.x, LAYOUT.qr.y, LAYOUT.qr.size, LAYOUT.qr.size)
-    ctx.imageSmoothingEnabled = true
 
     return canvas
   } finally {
