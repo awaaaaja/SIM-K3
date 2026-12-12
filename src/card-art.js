@@ -24,7 +24,9 @@ const LAYOUT = {
   // setelah latar sehingga menutup area placeholder tanpa menimpa bingkai foto.
   qrMask: { x: 160, y: 1005, width: 550, height: 540 },
   qr: { x: 167, y: 1010, size: 530 },
-  photo: { x: 760, y: 1009, width: 370, height: 507 },
+  // Bingkai foto statis dipersempit menjadi 760..1094 agar pas foto punya jarak
+  // yang jelas dari stempel (mulai x≈1160) pada semua ukuran tampilan.
+  photo: { x: 760, y: 1008, width: 335, height: 510 },
 }
 
 let templatePromise
